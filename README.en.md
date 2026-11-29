@@ -21,13 +21,13 @@
 
 ---
 
-## What it is
+## Overview
 
-A player for the music you already have. There is no catalogue of its own: the catalogue is whichever accounts you sign into plus whatever folders you point it at. Aurora's job is to put those sources into one list, so a song that exists on three services still takes one row, and pressing play picks the first source in the order you chose that can actually start.
+Aurora is a Windows desktop music player built around one idea: a single library stitched from several services. It supports Netease Cloud Music, QQ Music, Kugou, Qishui, Bilibili and local folders — the accounts you sign into and the folders on your disk are merged into one list, where a song carried by three services still takes one row, colour dots on each card and detail page say which services have it, and playback follows the source order you set.
 
-Netease Cloud Music, QQ Music, Kugou, Qishui and local folders are all in there. Bilibili has no separate entry — a video can be played as a song, and Aurora takes the audio track.
+Beyond playback it offers a private radio-style roam, a full-screen lyric stage and desktop lyrics, group listening over the LAN or across networks, comments from four services, a glass interface tinted by the current cover, and dynamic wallpapers through Steam's Wallpaper Engine. Closing the window files it into the tray; taskbar thumbnails, the system media panel and hardware media keys are wired up.
 
-The window is one sheet of glass: wallpaper underneath, content floating on top, colour taken from the current cover. Closing the window files it into the tray with playback running; there are also a full-screen lyric stage, desktop lyrics, group listening, and dynamic wallpapers through Steam's Wallpaper Engine.
+It ships as an Electron desktop app: grab the installer from Releases, which installs into your user profile. The source builds with Node.js 22 or newer — `npm run dev` opens a development window, `npm run check` runs typecheck, tests and four audits, `npm run dist` produces the Windows installer.
 
 Current version: **0.10.3** (2026-11-29).
 
