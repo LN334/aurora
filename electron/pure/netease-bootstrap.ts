@@ -13,6 +13,45 @@
  * pull in anything that requires Electron.
  */
 
+/**
+ * 握手每一步内部的重试节奏。
+ *
+ * 外层的 HANDSHAKE_BACKOFF_MS 管「整段握手失败后要不要重来」，这里管「取 sk 或
+ * 匿名注册这一下被重置了要不要立刻再发一次」。分开是必要的：一次握手要连两次
+ * 上游，按每一步三成失败率算，整段重来的成功率只有三成出头——实测就是这样，
+ * 三次整段重试全撞在 ECONNRESET 上，用户看到的是「啥都播不了」。
+ */
+export const STEP_BACKOFF_MS = [200, 500, 900, 1400]
+
+interface RetryOptions {
+  /** 每次失败后等多久；长度即重试次数。 */
+  backoff?: readonly number[]
+  /** 这个错误值不值得重发。 */
+  shouldRetry: (error: unknown) => boolean
+  /** 测试里替换成立即返回，线上就是睡一会儿。 */
+  sleep?: (ms: number) => Promise<void>
+}
+
+/**
+ * 把一个可能被连接重置的调用再试几次。
+ *
+ * 只对「重发一次可能给出不同答案」的错误生效（由调用方判定）；已经落定的答案
+ * （要会员、已下架）走原样抛出，不会因为多试几次就变成能播。
+ */
+export async function retryTransient<T>(fn: () => Promise<T>, options: RetryOptions): Promise<T> {
+  const backoff = options.backoff ?? STEP_BACKOFF_MS
+  const sleep = options.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)))
+
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      return await fn()
+    } catch (error) {
+      if (attempt >= backoff.length || !options.shouldRetry(error)) throw error
+      await sleep(backoff[attempt])
+    }
+  }
+}
+
 /** Failures the client can report from a handshake attempt. */
  type HandshakeFailure =
   | 'login-required'
@@ -44,10 +83,11 @@ export function isTransientHandshakeFailure(reason: HandshakeFailure): boolean {
  * retries, so the two cannot drift apart.
  *
  * Short: these cover a connection reset or a momentary DNS failure, not an outage.
- * A handshake that fails three times in about two seconds is reported as failed,
- * and the caller's longer cooldown takes over from there.
+ * Five attempts inside about four seconds: with the step-level retries in the
+ * client this is a backstop, and a handshake that survives all five is reported
+ * as failed so the caller's longer cooldown can take over.
  */
-export const HANDSHAKE_BACKOFF_MS = [400, 1200]
+export const HANDSHAKE_BACKOFF_MS = [300, 700, 1200, 2000]
 
 /** How long a settled failure is trusted before another attempt is allowed. */
 export const HANDSHAKE_COOLDOWN_MS = 60_000

@@ -8,7 +8,8 @@ import type { NeteaseFailureReason } from './reasons'
 import {
   HANDSHAKE_BACKOFF_MS,
   HANDSHAKE_COOLDOWN_MS,
-  isTransientHandshakeFailure
+  isTransientHandshakeFailure,
+  retryTransient
 } from '../pure/netease-bootstrap'
 import { clearCookie, hasCookie, readCookie, writeCookie } from './session'
 import { write } from '../startup-log'
@@ -446,7 +447,14 @@ async function runBootstrap(): Promise<BootstrapState> {
         deviceId: string
       ) => Promise<Record<string, unknown>>
     }
-    const key = await getXeapiPublicKey(readJson(KEY_PATH), deviceId)
+    /*
+     * 这一步和下面的匿名注册都要单独重试：上游对本机这条线路大约三到五成的
+     * 连接会被直接重置，一次握手只发一次请求的话，整段握手失败的概率就高到
+     * 用户以为「网络坏了」。外层重试次数有限，补在更靠近失败点的地方更有效。
+     */
+    const key = await retryTransient(() => getXeapiPublicKey(readJson(KEY_PATH), deviceId), {
+      shouldRetry: isTransientUpstreamError
+    })
     fs.writeFileSync(KEY_PATH, JSON.stringify(key), 'utf-8')
     state.keyVersion = asString(key.version)
 
@@ -458,7 +466,9 @@ async function runBootstrap(): Promise<BootstrapState> {
     if (existingToken) {
       state.hasAnonymousToken = true
     } else {
-      const anon = await api.register_anonimous({ deviceId })
+      const anon = await retryTransient(() => api.register_anonimous({ deviceId }), {
+        shouldRetry: isTransientUpstreamError
+      })
       const body = asRecord(anon.body)
       const cookie = asString(body.cookie)
       const token = /MUSIC_A=([^;]+)/.exec(cookie)?.[1] ?? ''
