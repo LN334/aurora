@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import type { ShellRoute } from '../app/shell'
 import { anySourceSigned, useCollectedAlbums, useSignedInPlatforms } from '../features/online/platform-collections'
+import { usePresence } from '../features/online/presence'
 import { remoteImageUrl, sizedImage } from '../features/player/urls'
 import { openOnlineAlbum } from '../features/refs/navigate'
 import { Artwork } from '../ui/Artwork'
@@ -28,6 +29,31 @@ export function CollectionsPage({ onNavigate }: { onNavigate(route: ShellRoute):
     () => albums.filter((album) => shelfMatches(query, album.name, album.artistName)),
     [albums, query]
   )
+
+  /*
+   * 色点说的是「这张专辑在哪些平台上有」，不只是「你在哪几家收藏了它」。
+   *
+   * 只在卡进入视口时才去问，问过的记七天：二百多张卡一次性问完既慢又会撞限流，
+   * 而屏幕外的卡本来也看不见色点。
+   */
+  const targets = useMemo(
+    () =>
+      shown.map((album) => ({
+        key: album.key,
+        providerId: album.providerId,
+        name: album.name,
+        artistName: album.artistName
+      })),
+    [shown]
+  )
+  const presence = usePresence('album', targets)
+
+  /** 收藏的那家排第一，其余按平台顺序接在后面。 */
+  const sourcesOf = (album: (typeof shown)[number]): string[] => {
+    const extra = presence.marks[album.key]
+    if (!extra || extra.length === 0) return album.providers
+    return [...new Set([...album.providers, ...extra])]
+  }
 
   /*
    * 空页要说清是哪一种空。
@@ -75,12 +101,13 @@ export function CollectionsPage({ onNavigate }: { onNavigate(route: ShellRoute):
         {shown.length === 0 ? (
           <p className="shelf-empty">没有匹配的专辑。</p>
         ) : (
-          <div className="rh-row">
+          <div className="rh-row" ref={presence.root}>
             {shown.map((album) => (
               <button
                 className="rh-card"
                 type="button"
                 key={album.key}
+                data-presence={album.key}
                 onClick={(event) => openOnlineAlbum(album.providerId, album.id, event.currentTarget)}
               >
                 <span className="rh-card__art" style={{ background: tint(album.key) }}>
@@ -99,7 +126,7 @@ export function CollectionsPage({ onNavigate }: { onNavigate(route: ShellRoute):
                 {/* 几家有它就在下面列几家：与首页的专辑行、播放页徽标同一套标记。 */}
                 {album.providers.length > 0 ? (
                   <span className="rh-card__marks">
-                    <SourceMarks sources={album.providers} />
+                    <SourceMarks sources={sourcesOf(album)} />
                   </span>
                 ) : null}
               </button>

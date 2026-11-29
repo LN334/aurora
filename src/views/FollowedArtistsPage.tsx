@@ -5,6 +5,7 @@ import {
   useFollowedArtists,
   useSignedInPlatforms
 } from '../features/online/platform-collections'
+import { usePresence } from '../features/online/presence'
 import { canOpenArtistPage } from '../features/online/registry'
 import { remoteImageUrl, sizedImage } from '../features/player/urls'
 import { openOnlineArtist } from '../features/refs/navigate'
@@ -34,6 +35,25 @@ export function FollowedArtistsPage({ onNavigate }: { onNavigate(route: ShellRou
     () => artists.filter((artist) => shelfMatches(query, artist.name)),
     [artists, query]
   )
+
+  /*
+   * 色点说的是「这位艺人在哪些平台上有」。
+   *
+   * 以前只合并「你同时关注了几家」，于是只关注在网易云的人永远只挂一颗点，哪怕
+   * 另外几家也都有他。判据只能去问平台：卡片进视口时搜一轮，答案记七天。
+   */
+  const targets = useMemo(
+    () => shown.map((artist) => ({ key: artist.key, providerId: artist.providerId, name: artist.name })),
+    [shown]
+  )
+  const presence = usePresence('artist', targets)
+
+  /** 关注的那家排第一，其余按平台顺序接在后面。 */
+  const sourcesOf = (artist: (typeof shown)[number]): string[] => {
+    const extra = presence.marks[artist.key]
+    if (!extra || extra.length === 0) return artist.providers
+    return [...new Set([...artist.providers, ...extra])]
+  }
 
   /*
    * 空页要说清是哪一种空。
@@ -77,7 +97,7 @@ export function FollowedArtistsPage({ onNavigate }: { onNavigate(route: ShellRou
         {shown.length === 0 ? (
           <p className="shelf-empty">没有匹配的艺人。</p>
         ) : (
-          <div className="rh-row">
+          <div className="rh-row" ref={presence.root}>
             {shown.map((artist) => {
               /*
                * 艺人页的 id 是数字（路由里也按数字解析）。酷狗的 singerid 是数字
@@ -106,7 +126,7 @@ export function FollowedArtistsPage({ onNavigate }: { onNavigate(route: ShellRou
                   {/* 几位艺人合并成一张卡时，下面列全这几家：与收藏专辑同一套标记。 */}
                   {artist.providers.length > 0 ? (
                     <span className="rh-card__marks">
-                      <SourceMarks sources={artist.providers} />
+                      <SourceMarks sources={sourcesOf(artist)} />
                     </span>
                   ) : null}
                 </>
@@ -117,12 +137,13 @@ export function FollowedArtistsPage({ onNavigate }: { onNavigate(route: ShellRou
                   className="rh-card"
                   type="button"
                   key={artist.key}
+                  data-presence={artist.key}
                   onClick={(event) => openOnlineArtist(artist.providerId, routeId, event.currentTarget)}
                 >
                   {body}
                 </button>
               ) : (
-                <div className="rh-card rh-card--still" key={artist.key}>
+                <div className="rh-card rh-card--still" key={artist.key} data-presence={artist.key}>
                   {body}
                 </div>
               )
