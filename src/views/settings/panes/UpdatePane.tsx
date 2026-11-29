@@ -113,7 +113,7 @@ function About() {
   return (
     <>
       <p className="settings__notice">
-        Aurora 由 AI 生成，是试验性作品而非成熟产品，功能与界面可能随时改动。请勿用于重要数据。
+        Aurora 是一款仍在实验中的音乐播放器，开发过程中借助了 AI 辅助；它还不是成熟产品，界面和功能随时可能调整，请勿依赖它保存重要音乐库、播放列表或其他关键数据。
       </p>
       <dl className="specs">
         <dt>版本</dt>

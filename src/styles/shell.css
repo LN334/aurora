@@ -2428,6 +2428,20 @@
   display: none;
 }
 
+/*
+ * 设置页同理：不画 Rail，左列收成 0。
+ *
+ * 设置页自己还有一栏目录，两层竖栏并排时读者要判断「哪个是全局、哪个是这一页」，
+ * 而设置本来就是「进去做完再出来」的，不需要全站导航陪跑。
+ */
+.shell.is-settings {
+  grid-template-columns: 0 1fr;
+}
+
+.shell.is-settings > .rail {
+  display: none;
+}
+
 /* 来源徽标进歌曲信息行，不再单独占一条顶部栏。 */
 .np__badge {
   display: inline-flex;

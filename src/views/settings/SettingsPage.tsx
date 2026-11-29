@@ -4,7 +4,6 @@ import { useSettingsPage } from '../../features/settings/store'
 import { useUpdate } from '../../features/updates/store'
 import {
   Album,
-  Close,
   Compass,
   DesktopLyrics,
   Download,
@@ -14,7 +13,7 @@ import {
   Lyrics,
   Play,
   Refresh,
-  Search,
+  ChevronLeft,
   Settings,
   Sliders,
   Trash,
@@ -25,10 +24,9 @@ import {
 import {
   SETTINGS_GROUPS,
   SETTINGS_PAGES,
-  searchSettings,
   settingsPage
 } from './schema'
-import type { SettingsIcon, SettingsPageId, SettingsSearchHit } from './schema'
+import type { SettingsIcon, SettingsPageId } from './schema'
 import { AppearancePane } from './panes/AppearancePane'
 import { HomePane } from './panes/HomePane'
 import { MotionPane } from './panes/MotionPane'
@@ -117,139 +115,66 @@ function rememberPage(id: SettingsPageId): void {
   }
 }
 
-interface Flash {
-  key: string
-  /** 同一个键连点两次也要能再滚一次，所以带个序号。 */
-  n: number
-}
 
 /**
  * 设置页。
  *
- * 结构：左侧固定目录（搜索 + 一级分组 + 二级页），右侧独立滚动的正文。
+ * 结构：左侧目录（返回 + 一级分组 + 二级页），右侧独立滚动的正文。
  * 一级分组只在目录里出现，页标题上方再标一次组名——不然「通用」和「维护」
  * 谁是谁的上层，又得靠猜。
  *
- * 与主窗口左侧那条图标 Rail 的区别靠材质与位置做：这里是一条窄的实底侧栏，
- * 有搜索框、有分组标题、宽度只有 Rail 的两倍多，读起来是「面板里面的一层」，
- * 不是第二条主导航。
+ * 这一页不画主窗口那条图标 Rail：设置是「进去做事再出来」的地方，全站导航在
+ * 这里只会把目录挤成两条竖栏。返回键放在目录顶上，位置与其它页的返回一致。
  */
-export function SettingsPage() {
+export function SettingsPage({ onBack }: { onBack: () => void }) {
   const page = useSettingsPage()
   const updateReady = useUpdate((state) => state.result?.state === 'available' && !state.noted)
   const [active, setActive] = useState<SettingsPageId>(initialPage)
-  const [query, setQuery] = useState('')
-  const [flash, setFlash] = useState<Flash | null>(null)
   const def = settingsPage(active)
   const group = SETTINGS_GROUPS.find((item) => item.id === def.group)
-  const hits = searchSettings(query)
   const render = PANES[active]
 
   useEffect(() => {
     rememberPage(active)
   }, [active])
 
-  /*
-   * 跳到命中行：等这一页渲染完再量位置。高亮用一次性的类，动画结束就摘掉，
-   * 不留「永远是选中态」的假状态。
-   */
-  useEffect(() => {
-    if (!flash) return
-    const target = document.querySelector<HTMLElement>(`[data-set-key="${flash.key}"]`)
-    if (!target) return
-    target.scrollIntoView({ block: 'center', behavior: 'smooth' })
-    target.classList.add('is-flash')
-    const timer = window.setTimeout(() => target.classList.remove('is-flash'), 1700)
-    return () => {
-      window.clearTimeout(timer)
-      target.classList.remove('is-flash')
-    }
-  }, [flash, active])
-
-  const jump = (hit: SettingsSearchHit): void => {
-    setQuery('')
-    setActive(hit.page)
-    if (hit.key) setFlash({ key: hit.key, n: Date.now() })
-    if (hit.page === 'update') useUpdate.getState().note()
-  }
-
   return (
     <div className="settings">
       <aside className="settings__side">
-        <div className="settings__search">
-          <Search size={14} />
-          <input
-            value={query}
-            placeholder="搜索设置"
-            aria-label="搜索设置"
-            onChange={(event) => setQuery(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === 'Escape') setQuery('')
-              if (event.key === 'Enter' && hits[0]) jump(hits[0])
-            }}
-          />
-          {query ? (
-            <button
-              className="settings__search-clear"
-              type="button"
-              aria-label="清空搜索"
-              onClick={() => setQuery('')}
-            >
-              <Close size={12} />
-            </button>
-          ) : null}
-        </div>
+        <button className="settings__back" type="button" onClick={onBack} title="返回" aria-label="返回">
+          <ChevronLeft size={16} />
+          返回
+        </button>
 
-        {query ? (
-          <div className="settings__results" role="list">
-            {hits.length === 0 ? (
-              <p className="settings__empty">没有匹配的设置。换个说法试试：字号、托盘、音质、缓存。</p>
-            ) : (
-              hits.map((hit) => (
-                <button
-                  key={hit.page + ':' + (hit.key ?? 'page')}
-                  className="settings__result"
-                  type="button"
-                  role="listitem"
-                  onClick={() => jump(hit)}
-                >
-                  <span className="settings__result-title">{hit.title}</span>
-                  <span className="settings__result-path">{hit.context}</span>
-                </button>
-              ))
-            )}
-          </div>
-        ) : (
-          <nav className="settings__nav" aria-label="设置目录">
-            {SETTINGS_GROUPS.map((item) => (
-              <div className="settings__group" key={item.id}>
-                <p className="settings__group-title">{item.label}</p>
-                {item.pages.map((entry) => {
-                  const Icon = ICONS[entry.icon]
-                  return (
-                    <button
-                      key={entry.id}
-                      type="button"
-                      className={'settings__nav-item' + (entry.id === active ? ' is-active' : '')}
-                      data-page={entry.id}
-                      aria-current={entry.id === active ? 'page' : undefined}
-                      onClick={() => {
-                        setActive(entry.id)
-                        if (entry.id === 'update') useUpdate.getState().note()
-                      }}
-                    >
-                      <Icon size={15} />
-                      <span>{entry.label}</span>
-                      {entry.id === 'update' && updateReady ? (
-                        <span className="settings__nav-dot" aria-hidden="true" />
-                      ) : null}
-                    </button>
-                  )
-                })}
-              </div>
-            ))}
-          </nav>
-        )}
+        <nav className="settings__nav" aria-label="设置目录">
+          {SETTINGS_GROUPS.map((item) => (
+            <div className="settings__group" key={item.id}>
+              <p className="settings__group-title">{item.label}</p>
+              {item.pages.map((entry) => {
+                const Icon = ICONS[entry.icon]
+                return (
+                  <button
+                    key={entry.id}
+                    type="button"
+                    className={'settings__nav-item' + (entry.id === active ? ' is-active' : '')}
+                    data-page={entry.id}
+                    aria-current={entry.id === active ? 'page' : undefined}
+                    onClick={() => {
+                      setActive(entry.id)
+                      if (entry.id === 'update') useUpdate.getState().note()
+                    }}
+                  >
+                    <Icon size={15} />
+                    <span>{entry.label}</span>
+                    {entry.id === 'update' && updateReady ? (
+                      <span className="settings__nav-dot" aria-hidden="true" />
+                    ) : null}
+                  </button>
+                )
+              })}
+            </div>
+          ))}
+        </nav>
 
         <p className="settings__side-foot">改动即时生效 · 自动保存</p>
       </aside>

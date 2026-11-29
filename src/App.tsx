@@ -1038,7 +1038,7 @@ export function App() {  if (!isNative) {
     if (view === 'sources') return <Sources roots={roots} onAdd={addFolders} onRemove={remove} busy={busy} />
     if (view === 'party') return <PartyPage />
     if (view === 'sakura') return <SakuraPage />
-    if (view === 'settings') return <SettingsPage />
+    if (view === 'settings') return <SettingsPage onBack={goBack} />
     /*
      * 评论：播放页那颗按钮点进来的独立页，只认正在播的那一首。
      *
@@ -1144,7 +1144,10 @@ export function App() {  if (!isNative) {
       <div
         className={`shell${track?.hasArt ? ' has-art' : ''}${
           wallpaperEntry ? ' has-wallpaper' : ''
-        }${shell.view === 'nowplaying' ? ' is-nowplaying' : ''}${track ? '' : ' is-idle'}${
+        }${shell.view === 'nowplaying' ? ' is-nowplaying' : ''}${
+          // 设置页不画左侧那条 Rail：两层导航叠在一起，目录就没地方放了。
+          shell.view === 'settings' ? ' is-settings' : ''
+        }${track ? '' : ' is-idle'}${
           /*
            * 退场那 320ms 里不能再藏。舞台是整层淡出，壳要是还 hidden，
            * 淡下去露出来的就只有壁纸：一屏空画面，等它卸完才「啪」地长回来。
@@ -1193,7 +1196,11 @@ export function App() {  if (!isNative) {
         />
 
         <main className="main">
-          <div className="main__header" hidden={shell.view === 'home'}>
+          {/*
+            设置页自己带目录与页标题，再来一条「SETTINGS / 设置」的页头，
+            上面就叠了两层标题、两条底线；这一页把页头整条让掉。
+          */}
+          <div className="main__header" hidden={shell.view === 'home' || shell.view === 'settings'}>
             {shell.view === 'artist' ? (
               <button
                 className="icon-btn"

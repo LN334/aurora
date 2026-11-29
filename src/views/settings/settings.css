@@ -14,9 +14,15 @@
   height: 100%;
   min-height: 0;
   overflow: hidden;
-  /* 整页一块底：壁纸再从两栏的缝里透出来，行与行之间就不再各自挂一块玻璃。 */
-  background: rgb(var(--plane-rgb) / 0.55);
-  backdrop-filter: blur(22px) saturate(1.05);
+  /*
+   * 这一页不再自带底。
+   *
+   * `.shell.has-wallpaper > .main` 已经是一整块玻璃，设置页在过去又叠了一层
+   * 0.55 的 plane 与 22px 模糊——两层叠起来就是「实」：壁纸透不过来，卡片与
+   * 背景之间的层次也塌平成一块板。把这一层交还给主区，设置页只负责两栏与滚动，
+   * 于是它和其它页是同一种材质、同一种通透度。
+   */
+  background: none;
 }
 
 /* =============================================================================
@@ -30,66 +36,34 @@
   gap: 8px;
   padding: 16px 10px 8px 14px;
   border-right: 1px solid rgb(var(--tint-rgb) / 0.08);
-  background: rgb(var(--tint-rgb) / 0.02);
 }
 
-.settings__search {
+.settings__back {
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 6px;
   flex: none;
-  height: 32px;
-  padding: 0 9px;
-  border: 1px solid rgb(var(--tint-rgb) / 0.1);
-  border-radius: 8px;
-  background: rgb(var(--tint-rgb) / 0.04);
-  color: var(--text-low);
-  transition:
-    border-color var(--dur-1) var(--ease-out),
-    background-color var(--dur-1) var(--ease-out);
-}
-
-.settings__search:focus-within {
-  border-color: rgb(var(--accent-rgb) / 0.5);
-  background: rgb(var(--tint-rgb) / 0.06);
-}
-
-.settings__search input {
-  flex: 1;
-  min-width: 0;
+  height: 30px;
+  margin: 0 0 4px;
+  padding: 0 9px 0 5px;
   border: 0;
+  border-radius: 7px;
   background: transparent;
-  color: var(--text-hi);
+  color: var(--text-mid);
   font: inherit;
   font-size: var(--fs-meta);
-  outline: none;
-}
-
-.settings__search input::placeholder {
-  color: var(--text-low);
-}
-
-.settings__search-clear {
-  display: grid;
-  place-items: center;
-  width: 18px;
-  height: 18px;
-  flex: none;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: rgb(var(--tint-rgb) / 0.08);
-  color: var(--text-mid);
   cursor: pointer;
+  transition:
+    background var(--dur-1) var(--ease-out),
+    color var(--dur-1) var(--ease-out);
 }
 
-.settings__search-clear:hover {
-  background: rgb(var(--tint-rgb) / 0.14);
+.settings__back:hover {
+  background: rgb(var(--tint-rgb) / 0.07);
   color: var(--text-hi);
 }
 
-.settings__nav,
-.settings__results {
+.settings__nav {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
@@ -105,34 +79,29 @@
  * 不能写 scrollbar-width: thin / scrollbar-color：Chromium 会改用系统滚动条，
  * 上下各带一个三角按钮。auto 加下面隐藏 button 的规则才是纯滑块。
  */
-.settings__nav,
-.settings__results {
+.settings__nav {
   scrollbar-width: auto !important;
   scrollbar-color: auto !important;
 }
 
-.settings__nav::-webkit-scrollbar,
-.settings__results::-webkit-scrollbar {
+.settings__nav::-webkit-scrollbar {
   display: block !important;
   width: 6px !important;
   height: 0 !important;
 }
 
-.settings__nav::-webkit-scrollbar-button,
-.settings__results::-webkit-scrollbar-button {
+.settings__nav::-webkit-scrollbar-button {
   display: none !important;
   width: 0 !important;
   height: 0 !important;
 }
 
-.settings__nav::-webkit-scrollbar-thumb,
-.settings__results::-webkit-scrollbar-thumb {
+.settings__nav::-webkit-scrollbar-thumb {
   background: rgb(var(--tint-rgb) / 0.24);
   border-radius: 99px;
 }
 
-.settings__nav::-webkit-scrollbar-track,
-.settings__results::-webkit-scrollbar-track {
+.settings__nav::-webkit-scrollbar-track {
   background: transparent;
 }
 
@@ -210,42 +179,6 @@
   color: var(--text-low);
 }
 
-/* 搜索结果：标题一行、所在页一行，比目录项多一行上下文。 */
-.settings__result {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  width: 100%;
-  padding: 8px 9px;
-  border: 0;
-  border-radius: 7px;
-  background: transparent;
-  text-align: left;
-  cursor: pointer;
-}
-
-.settings__result:hover {
-  background: rgb(var(--tint-rgb) / 0.06);
-}
-
-.settings__result-title {
-  color: var(--text-hi);
-  font-size: var(--fs-meta);
-}
-
-.settings__result-path {
-  color: var(--text-low);
-  font-size: var(--fs-micro);
-}
-
-.settings__empty {
-  margin: 8px 0 0;
-  padding: 0 9px;
-  color: var(--text-low);
-  font-size: var(--fs-meta);
-  line-height: 1.7;
-}
-
 /* =============================================================================
    右栏：页标题 + 小节卡
    ========================================================================== */
@@ -294,9 +227,17 @@
 .set-card {
   min-width: 0;
   padding: 16px 20px 8px;
-  border: 1px solid rgb(var(--tint-rgb) / 0.08);
+  border: 1px solid rgb(var(--tint-rgb) / 0.09);
   border-radius: var(--r-panel);
-  background: rgb(var(--tint-rgb) / 0.035);
+  /*
+   * 卡片自己带一层薄玻璃，页面本身不再铺底。
+   *
+   * 整页铺一块 0.55 的 plane 时，卡片与背景糊成一块板；完全不铺时，规格表的
+   * 小字又直接压在壁纸的亮斑上，读不清。折中到「页透明、卡有底」：块与块之间
+   * 透得过去，块内的字有地方落。
+   */
+  background: rgb(var(--plane-rgb) / 0.34);
+  backdrop-filter: blur(14px) saturate(1.1);
 }
 
 .set-card__head {
@@ -591,22 +532,6 @@ select.settings__input {
   background: color-mix(in srgb, var(--danger) 12%, transparent);
   color: var(--text-hi);
   font-size: var(--fs-meta);
-}
-
-/* 搜索命中的那一行：底色闪一下，动画结束回到透明。 */
-.settings__row.is-flash,
-.set-keygroup.is-flash {
-  animation: settings-flash 1.6s var(--ease-out);
-  border-radius: 8px;
-}
-
-@keyframes settings-flash {
-  0% {
-    background: rgb(var(--accent-rgb) / 0.2);
-  }
-  100% {
-    background: transparent;
-  }
 }
 
 /* =============================================================================
