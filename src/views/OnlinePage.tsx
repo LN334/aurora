@@ -741,7 +741,7 @@ function ArtistPage({ providerId, id }: { providerId: string; id: number }) {
                     ? (event) => openOnlineAlbum(providerId, album.id, event.currentTarget)
                     : undefined
                 }
-                title={canOpenAlbumPage(providerId) ? `打开《${album.name}》` : '这个平台没有专辑页'}
+                title={canOpenAlbumPage(providerId) ? `打开《${album.name}》` : undefined}
               >
                 <span className="ol-alb__art">
                   {album.coverUrl ? (

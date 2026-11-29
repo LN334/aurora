@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { LYRICS_MAX_SIZE, LYRICS_MIN_SIZE, useLyricSize, writeLyricSize } from '../../../features/settings/lyric-size'
 import type { useSettingsPage } from '../../../features/settings/store'
-import { Note, Row, Rows, SettingsCard, Toggle } from '../parts'
+import { Row, Rows, SettingsCard, Toggle } from '../parts'
 
 /**
  * 歌词来源与播放页字号。
@@ -26,11 +26,10 @@ export function LyricsPane({ page }: { page: ReturnType<typeof useSettingsPage> 
 
   return (
     <>
-      <SettingsCard title="来源" hint="歌词优先用平台自己给的那份，没有才去查。">
+      <SettingsCard title="来源">
         <Rows>
           <Row
             label="在线歌词"
-            desc="向在线平台查询歌词与逐字时间轴；关掉只显示本地已缓存或文件内嵌的歌词。"
             id="lyrics-online"
           >
             <Toggle
@@ -43,11 +42,10 @@ export function LyricsPane({ page }: { page: ReturnType<typeof useSettingsPage> 
         </Rows>
       </SettingsCard>
 
-      <SettingsCard title="播放页" hint="这一项只影响主窗口里的歌词，桌面歌词另有自己的字号。">
+      <SettingsCard title="播放页">
         <Rows>
           <Row
             label="歌词字号"
-            desc="全屏播放页与右侧歌词列同步变化；行高会跟着字号等比例放大，不会挤在一起。"
             id="lyrics-size"
             stack
           >
@@ -69,7 +67,6 @@ export function LyricsPane({ page }: { page: ReturnType<typeof useSettingsPage> 
         </Rows>
       </SettingsCard>
 
-      <Note>逐字高亮与翻译取决于音源有没有提供；没有时间轴时整行会作为一个整体显示。</Note>
     </>
   )
 }

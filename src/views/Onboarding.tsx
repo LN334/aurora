@@ -126,7 +126,6 @@ function PushStep({
       <div className="onb__signed">
         <div className="onb__signed-text">
           <span className="onb__signed-name">只用我登录了的平台</span>
-          <span className="onb__signed-hint">没登录的只推公开榜单</span>
         </div>
         <Toggle checked={signedOnly} label="只用我登录了的平台" onChange={setPushSignedOnly} />
       </div>

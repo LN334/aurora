@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { formatBytes, useSettingsPage } from '../../../features/settings/store'
 import { bridge } from '../../../bridge'
 import { toast } from '../../../ui/toast'
-import { Actions, Note, Row, Rows, SettingsCard } from '../parts'
+import { Actions, Row, Rows, SettingsCard } from '../parts'
 
 /**
  * 只收自己的持久化键。
@@ -108,14 +108,10 @@ export function MaintenancePane({ page }: { page: ReturnType<typeof useSettingsP
 
   return (
     <>
-      <SettingsCard
-        title="系统资源"
-        hint="读数是此刻的采样；刷新只重新取数，不动应用状态。"
-      >
+      <SettingsCard title="系统资源">
         <Rows>
           <Row
             label="当前占用"
-            desc="主进程、渲染进程与工具进程的内存合计。这个数通常比任务管理器里按 exe 名聚合的准。"
             id="maintenance-memory"
           >
             {memoryTotal ? <span className="settings__number">{memoryTotal}</span> : null}
@@ -125,7 +121,6 @@ export function MaintenancePane({ page }: { page: ReturnType<typeof useSettingsP
           </Row>
           <Row
             label="释放内存"
-            desc="让 Chromium 把可回收的缓存还给系统。会把界面暂时变慢一点，正在播的歌不受影响。"
           >
             {memory ? (
               <span className="settings__number">
@@ -142,7 +137,6 @@ export function MaintenancePane({ page }: { page: ReturnType<typeof useSettingsP
           </Row>
           <Row
             label="显卡加速"
-            desc="没在生效通常是显卡驱动太旧或被系统策略禁用；界面仍能用，只是动画与取色会重一些。"
           >
             <span className={'settings__aside-state' + (gpuNote ? ' is-warn' : '')}>
               {gpuNote || '正常'}
@@ -151,14 +145,10 @@ export function MaintenancePane({ page }: { page: ReturnType<typeof useSettingsP
         </Rows>
       </SettingsCard>
 
-      <SettingsCard
-        title="备份"
-        hint="备份只在两个方向上动手：导出选中一个文件，导入会覆盖同名的本地偏好与设置。"
-      >
+      <SettingsCard title="备份">
         <Rows>
           <Row
             label="导出备份"
-            desc="把设置与界面偏好（aurora 开头的本地项）装进一个文件；曲库与登录状态不在这里。"
             id="maintenance-backup"
           >
             <button className="btn" disabled={backupBusy} onClick={() => void runExport()}>
@@ -167,7 +157,6 @@ export function MaintenancePane({ page }: { page: ReturnType<typeof useSettingsP
           </Row>
           <Row
             label="导入备份"
-            desc="导入后需要重启才全部生效；同一台机器上重复导入会以最后一次为准。"
           >
             <button className="btn" disabled={backupBusy} onClick={() => void runRestore()}>
               {backupBusy ? '请稍候' : '导入'}
@@ -183,11 +172,10 @@ export function MaintenancePane({ page }: { page: ReturnType<typeof useSettingsP
         ) : null}
       </SettingsCard>
 
-      <SettingsCard title="诊断" hint="导出文件前会先把 token、cookie、房间令牌替换掉，可以直接发给别人。">
+      <SettingsCard title="诊断">
         <Rows>
           <Row
             label="导出日志"
-            desc="打包当前启动日志与版本信息，用来定位「点歌没反应」这类只在日志里出现的问题。"
             id="maintenance-logs"
           >
             <button className="btn btn--small" disabled={exporting} onClick={() => void exportLogs()}>
@@ -197,7 +185,6 @@ export function MaintenancePane({ page }: { page: ReturnType<typeof useSettingsP
         </Rows>
       </SettingsCard>
 
-      <Note>数据目录、垃圾文件与在线缓存在「存储与清理」；恢复默认在「恢复默认」。</Note>
     </>
   )
 }

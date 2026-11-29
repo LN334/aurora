@@ -127,7 +127,7 @@ export function LikedPage({
     return (
       <div className="pg-empty">
         <h2>这次没读到各平台的收藏</h2>
-        <p>接口没有应答。你的收藏没被删，再问一次就好。</p>
+        <p>这次没读到。你的收藏没被删，再问一次就好。</p>
         <button className="rh-btn" type="button" onClick={() => invalidatePlatformLiked()}>
           重新读取
         </button>

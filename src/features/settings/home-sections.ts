@@ -12,14 +12,13 @@ type HomeSectionId = 'playlists' | 'albums' | 'fresh' | 'recent'
 interface HomeSection {
   id: HomeSectionId
   name: string
-  hint: string
 }
 
 export const HOME_SECTIONS: HomeSection[] = [
-  { id: 'playlists', name: '推荐歌单', hint: '四家平台各推一批，混成一排，能换批。' },
-  { id: 'albums', name: '推荐专辑', hint: '一行横条，左右能翻。' },
-  { id: 'fresh', name: '最近新歌', hint: '左边一张主推，右边一列刚到的新歌。' },
-  { id: 'recent', name: '最近听过', hint: '自己放过的最后八首，带相对时间。' }
+  { id: 'playlists', name: '推荐歌单' },
+  { id: 'albums', name: '推荐专辑' },
+  { id: 'fresh', name: '最近新歌' },
+  { id: 'recent', name: '最近听过' }
 ]
 
 const KEY = 'aurora.home.sections'

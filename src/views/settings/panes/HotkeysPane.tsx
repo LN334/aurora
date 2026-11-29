@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Note, SettingsCard } from '../parts'
+import { SettingsCard } from '../parts'
 import {
   HOTKEYS,
   HOTKEY_BY_ID,
@@ -138,10 +138,7 @@ export function HotkeysPane() {
 
   return (
     <>
-      <SettingsCard
-        title="键位"
-        hint="每个动作只绑一个组合；改完立刻生效，不用重启。"
-      >
+      <SettingsCard title="键位">
         <div ref={box}>
           {groups.map((group) => (
             <div
@@ -186,9 +183,6 @@ export function HotkeysPane() {
         </div>
       </SettingsCard>
 
-      <Note>
-        点击任意一个键位开始录制，按 Esc 取消。光标在输入框里时，窗口内的快捷键不生效——打字不会顺带把歌切了。
-      </Note>
     </>
   )
 }

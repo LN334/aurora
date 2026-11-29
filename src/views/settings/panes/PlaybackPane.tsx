@@ -1,5 +1,5 @@
 import { usePlayer } from '../../../features/player/store'
-import { Note, Row, Rows, SettingsCard } from '../parts'
+import { Row, Rows, SettingsCard } from '../parts'
 
 /**
  * 播放控制。
@@ -13,14 +13,10 @@ export function PlaybackPane() {
 
   return (
     <>
-      <SettingsCard
-        title="切歌"
-        hint="只影响本机播放；在线音源切歌时仍要先把这个流切断，交叉淡化只处理前后两首的重叠。"
-      >
+      <SettingsCard title="切歌">
         <Rows>
           <Row
             label="交叉淡化"
-            desc="上一首淡出、下一首淡入的重叠时长。0 秒表示硬切；听整张专辑时通常留 0 更干净。"
             id="playback-crossfade"
             stack
           >
@@ -40,9 +36,6 @@ export function PlaybackPane() {
         </Rows>
       </SettingsCard>
 
-      <Note>
-        均衡器与声道在播放页的调音台里调——它们要边听边看频谱，不放在设置页。桌面歌词与播放页歌词的字号分别在「桌面歌词」「歌词」。
-      </Note>
     </>
   )
 }

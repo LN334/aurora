@@ -9,7 +9,7 @@ import {
   type QualityTier,
   tierAllowed
 } from '../../../features/online/types'
-import { Note, Row, Rows, SettingsCard } from '../parts'
+import { Row, Rows, SettingsCard } from '../parts'
 
 /**
  * 音源与音质。
@@ -20,21 +20,14 @@ import { Note, Row, Rows, SettingsCard } from '../parts'
 export function QualityPane() {
   return (
     <>
-      <SettingsCard
-        title="音源顺序"
-        hint="列表从上到下就是取流顺序；同一首歌只有一家有时，这一项不起作用。"
-      >
+      <SettingsCard title="音源顺序">
         <SourceOrderRows />
       </SettingsCard>
 
-      <SettingsCard
-        title="各平台音质"
-        hint="每家平台各存各的档。会员档位按账号权限显示，没登录时只列得到公开档。"
-      >
+      <SettingsCard title="各平台音质">
         <PlatformQualityRows />
       </SettingsCard>
 
-      <Note>换档只影响之后取流；正在播的这首要重新点播放才会按新档重取。会员到期后高音质会退回可用档。</Note>
     </>
   )
 }
@@ -57,7 +50,7 @@ function PlatformQualityRows() {
   if (providers.length === 0) {
     return (
       <Rows>
-        <Row label="在线音质" desc="这个构建里没有声明音质档位的平台。">
+        <Row label="在线音质">
           <span className="settings__number">—</span>
         </Row>
       </Rows>
@@ -116,12 +109,10 @@ function PlatformQualityRow({ provider }: { provider: OnlineMusicProvider }) {
     })
   }
 
-  const needsVip = tiers.some((tier) => tier === 'lossless' || tier === 'exhigh')
 
   return (
     <Row
       label={provider.displayName}
-      desc={needsVip ? '带 VIP 标记的档要对应平台会员；账号没登或没会员时不可选。' : '按平台给到的档位取流。'}
       id={`quality-${provider.id}`}
       stack
     >
@@ -157,7 +148,7 @@ function SourceOrderRows() {
   if (shown.length < 2) {
     return (
       <Rows>
-        <Row label="音源优先级" desc="只有一个来源可用，顺序没有意义。" id="quality-order">
+        <Row label="音源优先级" id="quality-order">
           <span className="settings__number">—</span>
         </Row>
       </Rows>
@@ -168,7 +159,6 @@ function SourceOrderRows() {
     <Rows>
       <Row
         label="先问哪一家"
-        desc="本机音乐排在哪一档，就按这一档决定「本地有文件时还要不要去平台取」。"
         id="quality-order"
         stack
       >

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { bridge, isNative } from '../../../bridge'
 import { useSettingsPage } from '../../../features/settings/store'
 import { UpdatePanel } from '../../../ui/UpdatePanel'
-import { Choice, Note, Row, Rows, SettingsCard, Toggle } from '../parts'
+import { Choice, Row, Rows, SettingsCard, Toggle } from '../parts'
 import {
   ISSUES_URL,
   issueUrl,
@@ -27,10 +27,7 @@ export function UpdatePane({ page }: { page: ReturnType<typeof useSettingsPage> 
 
   return (
     <>
-      <SettingsCard
-        title="更新"
-        hint="只检查有没有新版本，不会自己下载，也不会自己替换进程。"
-      >
+      <SettingsCard title="更新">
         <Rows>
           {/*
            * 「自动检查」和「检查频率」原来并排两行：频率里又有一个「手动」档，
@@ -39,7 +36,6 @@ export function UpdatePane({ page }: { page: ReturnType<typeof useSettingsPage> 
            */}
           <Row
             label="自动检查"
-            desc="开着时按下面频率在启动后查一次；查到会弹提示，你按了才下载。"
             id="update-auto"
           >
             <Toggle
@@ -50,7 +46,7 @@ export function UpdatePane({ page }: { page: ReturnType<typeof useSettingsPage> 
             />
           </Row>
           {updateInterval !== 'manual' ? (
-            <Row label="检查频率" desc="只影响检查，不影响已经下载好的包；手动检查任何时候都能点。">
+            <Row label="检查频率">
               <Choice
                 value={updateInterval}
                 options={[
@@ -66,11 +62,11 @@ export function UpdatePane({ page }: { page: ReturnType<typeof useSettingsPage> 
         </Rows>
       </SettingsCard>
 
-      <SettingsCard title="当前版本" hint="手动检查、下载进度与安装按钮都在这一块里。">
+      <SettingsCard title="当前版本">
         <UpdatePanel />
       </SettingsCard>
 
-      <SettingsCard title="关于" hint="版本与运行环境对不上时，先确认界面是不是热更过。">
+      <SettingsCard title="关于">
         <About />
       </SettingsCard>
     </>
@@ -152,28 +148,25 @@ function About() {
         ) : null}
       </dl>
       <Rows>
-        <Row label="项目主页" desc="源码、更新日志与已知问题都在这里。" id="update-about">
+        <Row label="项目主页" id="update-about">
           <button className="btn btn--small" onClick={() => open(REPO_URL)}>
             github.com/LN334/aurora ↗
           </button>
         </Row>
-        <Row label="反馈问题" desc="会预填版本与运行环境；导出日志在维护页。">
+        <Row label="反馈问题">
           <button className="btn btn--small" onClick={() => open(issueUrl(facts))}>
             反馈 ↗
           </button>
         </Row>
-        <Row label="开源协议" desc="MIT，可自行修改与分发。">
+        <Row label="开源协议">
           <span className="specs__path">MIT</span>
         </Row>
-        <Row label="已提的问题" desc="看看别人遇到过什么，或确认是不是已知问题。">
+        <Row label="已提的问题">
           <button className="btn btn--small" onClick={() => open(ISSUES_URL)}>
             打开 Issue 列表 ↗
           </button>
         </Row>
       </Rows>
-      <Note>
-        这个版本不会自动安装更新；下载完会提示重启，由你自己点。
-      </Note>
     </>
   )
 }

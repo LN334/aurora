@@ -1,13 +1,13 @@
 import { useDownloads } from '../../../features/downloads/store'
 import type { useSettingsPage } from '../../../features/settings/store'
 import type { DownloadFormat } from '../../../env'
-import { Choice, Note, Row, Rows, SettingsCard, Toggle } from '../parts'
+import { Choice, Row, Rows, SettingsCard, Toggle } from '../parts'
 
-const FORMATS: { value: DownloadFormat; label: string; hint: string }[] = [
-  { value: 'original', label: '原格式', hint: '平台给什么就存什么，最快，不重新编码。' },
-  { value: 'mp3', label: 'MP3', hint: '兼容性最好，车机与老设备都认。' },
-  { value: 'flac', label: 'FLAC', hint: '无损，文件大；源本身是有损的话不会变好。' },
-  { value: 'm4a', label: 'M4A', hint: 'AAC 编码，同码率下比 MP3 小。' }
+const FORMATS: { value: DownloadFormat; label: string }[] = [
+  { value: 'original', label: '原格式' },
+  { value: 'mp3', label: 'MP3' },
+  { value: 'flac', label: 'FLAC' },
+  { value: 'm4a', label: 'M4A' }
 ]
 
 const BITRATES = [128, 192, 256, 320]
@@ -31,15 +31,13 @@ export function DownloadPane({ page }: { page: ReturnType<typeof useSettingsPage
   const format = prefs?.format ?? 'original'
   const bitrate = prefs?.bitrate ?? 256
   const losslessOrOriginal = format === 'original' || format === 'flac'
-  const formatHint = FORMATS.find((item) => item.value === format)?.hint ?? ''
 
   return (
     <>
-      <SettingsCard title="保存位置" hint="离线下载独立于在线缓存；在线缓存删掉不会影响已下载的歌。">
+      <SettingsCard title="保存位置">
         <Rows>
           <Row
             label="保存到"
-            desc="每首歌存成一个文件，文件名带歌手与曲名；文件夹可以随时改，已下载的不会搬过去。"
             id="download-dir"
             title={prefs?.effectiveDir}
           >
@@ -57,7 +55,6 @@ export function DownloadPane({ page }: { page: ReturnType<typeof useSettingsPage
           </Row>
           <Row
             label="下完在文件夹里显示"
-            desc="下载结束后自动打开文件管理器并选中文件；批量下载时可能有点吵，可以关掉。"
           >
             <Toggle
               checked={page.settings.openAfterDownload}
@@ -69,14 +66,10 @@ export function DownloadPane({ page }: { page: ReturnType<typeof useSettingsPage
         </Rows>
       </SettingsCard>
 
-      <SettingsCard
-        title="格式"
-        hint="转码会用掉一些时间与 CPU；高码率不会把有损源补回细节，只让它更接近原样。"
-      >
+      <SettingsCard title="格式">
         <Rows>
           <Row
             label="文件格式"
-            desc={formatHint}
             id="download-format"
             stack
           >
@@ -89,11 +82,6 @@ export function DownloadPane({ page }: { page: ReturnType<typeof useSettingsPage
           </Row>
           <Row
             label="码率"
-            desc={
-              losslessOrOriginal
-                ? '原格式与 FLAC 不做有损转码，所以码率选项在这里不起作用。'
-                : 'MP3 与 M4A 的编码码率；越高越接近源，文件也越大。'
-            }
             id="download-bitrate"
             stack
           >
@@ -105,7 +93,7 @@ export function DownloadPane({ page }: { page: ReturnType<typeof useSettingsPage
               onChange={(next) => void setBitrate(Number(next))}
             />
           </Row>
-          <Row label="转码器" desc="非原格式要本机有 ffmpeg；没有时下载会失败，并在下载列表里写明原因。">
+          <Row label="转码器">
             <span className={'dlp__badge' + (prefs?.ffmpeg ? ' is-ok' : '')}>
               {prefs?.ffmpeg ? '可用' : '未安装'}
             </span>
@@ -113,9 +101,6 @@ export function DownloadPane({ page }: { page: ReturnType<typeof useSettingsPage
         </Rows>
       </SettingsCard>
 
-      <Note>
-        下载的是平台这次给出的音源文件。能不能下到完整一首取决于账号与版权，遇到只能试听的歌会直接标出来。
-      </Note>
     </>
   )
 }

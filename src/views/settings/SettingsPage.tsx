@@ -259,7 +259,6 @@ export function SettingsPage() {
           <header className="settings__head">
             <p className="settings__eyebrow">{group?.label ?? '设置'}</p>
             <h2 className="settings__title">{def.label}</h2>
-            <p className="settings__blurb">{def.blurb}</p>
           </header>
 
           {page.error ? <p className="settings__error">{page.error}</p> : null}

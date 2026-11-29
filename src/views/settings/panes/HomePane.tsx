@@ -14,10 +14,10 @@ export function HomePane() {
 
   return (
     <>
-      <SettingsCard title="首页上摆哪些" hint="首页固定的几块推荐。关掉后那一块整段消失，不留空标题。">
+      <SettingsCard title="首页上摆哪些">
         <Rows>
           {HOME_SECTIONS.map((item) => (
-            <Row key={item.id} label={item.name} desc={item.hint} id={'home-' + item.id}>
+            <Row key={item.id} label={item.name} id={'home-' + item.id}>
               <Toggle
                 checked={sections[item.id]}
                 label={item.name}
@@ -28,11 +28,10 @@ export function HomePane() {
         </Rows>
       </SettingsCard>
 
-      <SettingsCard title="列表密度" hint="歌曲、专辑、歌单的列表行高；影响所有列表，不只首页。">
+      <SettingsCard title="列表密度">
         <Rows>
           <Row
             label="行高"
-            desc="紧凑一屏放更多歌，宽松点击区域更大；三种密度只改行高，不改字号。"
             id="home-density"
           >
             <Choice

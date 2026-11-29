@@ -218,7 +218,6 @@ function PlatformPart() {
     <section className="acct2-block" aria-label="在线平台">
       <header className="acct2-head">
         <h3>在线平台</h3>
-        <span className="acct2-head__note">登录后，歌单、收藏和推荐都跟着这个账号走</span>
       </header>
       {providers.length === 0 ? (
         <p className="acct2-empty">这一版没有可用的在线平台。</p>

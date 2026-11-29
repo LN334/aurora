@@ -284,14 +284,6 @@
   line-height: 1.2;
 }
 
-.settings__blurb {
-  margin: 6px 0 0;
-  max-width: 66ch;
-  color: var(--text-mid);
-  font-size: var(--fs-meta);
-  line-height: 1.7;
-}
-
 .settings__cards {
   display: flex;
   flex-direction: column;

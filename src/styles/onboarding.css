@@ -138,12 +138,6 @@
   color: var(--text-hi);
 }
 
-.onb__signed-hint {
-  font-size: var(--fs-micro);
-  line-height: 1.55;
-  color: var(--text-low);
-}
-
 .onb__acts {
   display: flex;
   align-items: center;

@@ -28,14 +28,10 @@ export function MotionPane() {
 
   return (
     <>
-      <SettingsCard
-        title="动画"
-        hint="关掉之后，切页、抽屉、列表都不再有过渡；只剩进度条这类必须动的东西。"
-      >
+      <SettingsCard title="动画">
         <Rows>
           <Row
             label="减少动效"
-            desc="主要给晕动症与低配机器用。系统里开了「减少动画」时，这个开关也会自动打开。"
             id="motion-reduce"
           >
             <Toggle
@@ -50,12 +46,9 @@ export function MotionPane() {
         </Rows>
       </SettingsCard>
 
-      <SettingsCard
-        title="舞台粒子"
-        hint="播放页舞台里那层上浮的光尘。纯装饰，关掉不影响任何声音。"
-      >
+      <SettingsCard title="舞台粒子">
         <Rows>
-          <Row label="显示粒子" desc="默认开着。壁纸本身很热闹时可以关掉，画面会安静很多。" id="motion-particles">
+          <Row label="显示粒子" id="motion-particles">
             <Toggle
               checked={particles.enabled}
               label="舞台粒子"
@@ -65,7 +58,7 @@ export function MotionPane() {
 
           {particles.enabled ? (
             <>
-              <Row label="多少" desc="从几颗到满屏；窗口越大，同样比例下颗粒越多。" stack>
+              <Row label="多少" stack>
                 <div className="settings__slider">
                   <input
                     type="range"
@@ -81,7 +74,7 @@ export function MotionPane() {
                   <span className="settings__number">{Math.round(mote.density * 100)}%</span>
                 </div>
               </Row>
-              <Row label="快慢" desc="越慢越像浮尘，越快越像雨。" stack>
+              <Row label="快慢" stack>
                 <div className="settings__slider">
                   <input
                     type="range"
@@ -97,7 +90,7 @@ export function MotionPane() {
                   <span className="settings__number">{Math.round(mote.speed * 100)}%</span>
                 </div>
               </Row>
-              <Row label="大小" desc="颗粒的半径。大颗粒会折出更多光，也更吃显卡。" stack>
+              <Row label="大小" stack>
                 <div className="settings__slider">
                   <input
                     type="range"

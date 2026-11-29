@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Note, Row, Rows, SettingsCard, Toggle } from '../parts'
+import { Row, Rows, SettingsCard, Toggle } from '../parts'
 
 /**
  * 一起听：房主侧那几项配置。
@@ -35,14 +35,10 @@ export function PartyPane() {
 
   return (
     <>
-      <SettingsCard
-        title="房间"
-        hint="一起听由房主这一端开房间；访客不用改这里的任何一项。"
-      >
+      <SettingsCard title="房间">
         <Rows>
           <Row
             label="替房间转发音频"
-            desc="开着时房主把音频转给访客；关掉则大家各自放自己的。只有房主会用到。"
             id="party-relay"
           >
             <Toggle
@@ -53,7 +49,6 @@ export function PartyPane() {
           </Row>
           <Row
             label="房间端口"
-            desc="固定端口方便在路由器上放行；留空每次随机，被占用时也会自动退回随机端口。"
             id="party-port"
           >
             <input
@@ -68,12 +63,9 @@ export function PartyPane() {
         </Rows>
       </SettingsCard>
 
-      <SettingsCard
-        title="隧道"
-        hint="外网一起听要一条隧道；填写入口只在樱花隧道页，这里只读状态，免得两个地方各存一份。"
-      >
+      <SettingsCard title="隧道">
         <Rows>
-          <Row label="樱花 frpc" desc="程序启动隧道时调用的可执行文件路径。" title={frpc || undefined}>
+          <Row label="樱花 frpc" title={frpc || undefined}>
             <input
               className="settings__input settings__input--wide"
               value={frpc}
@@ -84,7 +76,6 @@ export function PartyPane() {
           </Row>
           <Row
             label="访问密钥"
-            desc="填过才能开外网房间；密钥只存在本机，不进备份明文。"
             id="party-token"
           >
             <span className="set-count">{token ? '已配置' : '还没填'}</span>
@@ -92,7 +83,7 @@ export function PartyPane() {
               去樱花隧道页
             </button>
           </Row>
-          <Row label="当前隧道" desc="没选隧道时只在局域网内可用。">
+          <Row label="当前隧道">
             <span className="set-count">{tunnelId ? '#' + tunnelId : '还没选'}</span>
             <button className="btn btn--small" type="button" onClick={openTunnels}>
               挑一条
@@ -101,9 +92,6 @@ export function PartyPane() {
         </Rows>
       </SettingsCard>
 
-      <Note tone="info">
-        外网房间需要樱花隧道账号；没有也能在同一个局域网里一起听，只是不经过公网。
-      </Note>
     </>
   )
 }

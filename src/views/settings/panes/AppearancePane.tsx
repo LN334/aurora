@@ -6,7 +6,7 @@ import { THEMES, useTheme, writeTheme } from '../../../features/settings/theme'
 import { useWallpaper } from '../../../features/wallpaper/store'
 import { chooseEntry } from '../../../features/wallpaper/pure'
 import { Refresh } from '../../../ui/icons'
-import { Choice, Note, Row, Rows, SettingsCard, Toggle } from '../parts'
+import { Choice, Row, Rows, SettingsCard, Toggle } from '../parts'
 import { WallpaperGrid } from '../WallpaperGrid'
 import { WallpaperProps } from '../WallpaperProps'
 
@@ -98,14 +98,10 @@ export function AppearancePane() {
 
   return (
     <>
-      <SettingsCard
-        title="主题与背景"
-        hint="颜色全在主题里分两套写死，换主题不会改变布局；背景处理只决定壁纸被玻璃盖住多少。"
-      >
+      <SettingsCard title="主题与背景">
         <Rows>
           <Row
             label="主题"
-            desc="跟随系统会随 Windows 的明暗切换；选深色/浅色则一直保持。"
             id="appearance-theme"
           >
             <Choice
@@ -117,7 +113,6 @@ export function AppearancePane() {
           </Row>
           <Row
             label="背景"
-            desc="标准亚克力把壁纸糊成一片颜色，字最稳；轻薄亚克力图看得清，适合安静壁纸。"
             id="appearance-backdrop"
           >
             <Choice
@@ -129,7 +124,6 @@ export function AppearancePane() {
           </Row>
           <Row
             label="模糊程度"
-            desc="拖动时界面当场变，松手才保存；0 表示只铺一层淡底、完全不糊。"
             id="appearance-blur"
             stack
           >
@@ -160,7 +154,6 @@ export function AppearancePane() {
           </Row>
           <Row
             label="界面跟着封面取色"
-            desc="关掉后强调色退回固定的冷灰。动态壁纸本身颜色很热闹时，关掉能少一层冲突。"
             id="appearance-accent"
           >
             <Toggle
@@ -172,11 +165,10 @@ export function AppearancePane() {
         </Rows>
       </SettingsCard>
 
-      <SettingsCard title="应用图标" hint="只换这台机器上的图标，不改安装包；任务栏与开始菜单会一起变。">
+      <SettingsCard title="应用图标">
         <Rows>
           <Row
             label="图标"
-            desc="选一张方形图片，应用会缩成系统要的几档尺寸。取消不算失败。"
             id="appearance-icon"
           >
             <div className="set-icon">
@@ -209,14 +201,10 @@ export function AppearancePane() {
         </Rows>
       </SettingsCard>
 
-      <SettingsCard
-        title="动态背景"
-        hint="接 Wallpaper Engine 的壁纸，窗口后面的桌面层会跟着动；关掉就用静态背景。"
-      >
+      <SettingsCard title="动态背景">
         <Rows>
           <Row
             label="启用动态背景"
-            desc="读取本机 Wallpaper Engine 已安装的壁纸；首次开启会扫一遍壁纸库，需要几秒。"
             id="appearance-wallpaper"
           >
             <Toggle
@@ -234,9 +222,6 @@ export function AppearancePane() {
                 <div className="wp-picker__head">
                   <div className="settings__text">
                     <div className="settings__label">壁纸库</div>
-                    <p className="settings__desc">
-                      首格「跟随当前壁纸」跟着 Wallpaper Engine 里正在用的那张走。
-                    </p>
                   </div>
                   <button
                     className="btn"
@@ -282,9 +267,6 @@ export function AppearancePane() {
               <div className="settings__row settings__row--stacked">
                 <div className="settings__text">
                   <div className="settings__label">壁纸画质</div>
-                  <p className="settings__desc">
-                    省电降帧率与分辨率，笔记本电池下更耐用；清晰优先画面质量。
-                  </p>
                 </div>
                 <Choice
                   value={wallpaperQuality}
@@ -302,9 +284,6 @@ export function AppearancePane() {
             <div className="settings__row settings__row--stacked">
               <div className="settings__text">
                 <div className="settings__label">壁纸可见度</div>
-                <p className="settings__desc">
-                  壁纸在玻璃后面的透明度。调高看得更清楚，文字对比度会下降。
-                </p>
               </div>
               <div className="settings__slider">
                 <input
@@ -323,7 +302,6 @@ export function AppearancePane() {
         ) : null}
       </SettingsCard>
 
-      <Note>列表行密度、首页分区在「首页与媒体库」；舞台粒子与减少动效在「动效」；歌词字号在「歌词」。</Note>
     </>
   )
 }

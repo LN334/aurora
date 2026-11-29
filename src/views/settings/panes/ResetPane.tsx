@@ -89,7 +89,7 @@ export function ResetPane({ page }: { page: ReturnType<typeof useSettingsPage> }
 
   return (
     <>
-      <SettingsCard title="会重置什么" hint="主进程设置与界面偏好一起退回初始值。">
+      <SettingsCard title="会重置什么">
         <Rows>
           <Row label="窗口与托盘" desc="关窗行为、最小化到托盘、托盘单击与界面缩放。">
             <span className="settings__number">默认</span>
@@ -109,7 +109,7 @@ export function ResetPane({ page }: { page: ReturnType<typeof useSettingsPage> }
         </Rows>
       </SettingsCard>
 
-      <SettingsCard title="不会动的" hint="重置不是清空应用，下面这些保持原样。">
+      <SettingsCard title="不会动的">
         <Rows>
           <Row label="曲库与收藏" desc="本地曲库、喜欢的歌、最近播放、自建歌单。">
             <span className="settings__number">保留</span>
@@ -123,7 +123,7 @@ export function ResetPane({ page }: { page: ReturnType<typeof useSettingsPage> }
         </Rows>
       </SettingsCard>
 
-      <SettingsCard title="恢复默认" hint="做之前先想一下：这一步不能撤销。">
+      <SettingsCard title="恢复默认">
         <Rows>
           <Row
             label="恢复全部默认设置"

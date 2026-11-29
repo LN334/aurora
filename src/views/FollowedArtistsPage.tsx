@@ -122,7 +122,7 @@ export function FollowedArtistsPage({ onNavigate }: { onNavigate(route: ShellRou
                   {body}
                 </button>
               ) : (
-                <div className="rh-card rh-card--still" key={artist.key} title="这一家没有可打开的艺人页">
+                <div className="rh-card rh-card--still" key={artist.key}>
                   {body}
                 </div>
               )

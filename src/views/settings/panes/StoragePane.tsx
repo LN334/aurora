@@ -4,7 +4,7 @@ import { cacheLimitLabel, cacheSizeLabel } from '../../../features/settings/cach
 import { formatBytes } from '../../../features/settings/store'
 import type { useSettingsPage } from '../../../features/settings/store'
 import type { JunkId, MediaCacheStats } from '../../../env'
-import { Actions, Note, Row, Rows, SettingsCard } from '../parts'
+import { Actions, Row, Rows, SettingsCard } from '../parts'
 
 /** 在线缓存的几档上限。固定档位比滑块好点，也更好解释「不缓存」这个真实选项。 */
 const CACHE_LIMITS = [0, 512, 1024, 2048, 5120, 10_240]
@@ -60,14 +60,10 @@ export function StoragePane({ page }: { page: ReturnType<typeof useSettingsPage>
 
   return (
     <>
-      <SettingsCard
-        title="在线缓存"
-        hint="听过的在线歌会先落到盘上，下次再放就不用重新取流。缓存只是副本，删掉不影响收藏与歌单。"
-      >
+      <SettingsCard title="在线缓存">
         <Rows>
           <Row
             label="上限"
-            desc="超过上限时按最久没听的先丢。0 表示完全不缓存，最省盘但也最费流量。"
             id="storage-limit"
           >
             <div className="seg" role="group" aria-label="在线缓存上限">
@@ -84,7 +80,7 @@ export function StoragePane({ page }: { page: ReturnType<typeof useSettingsPage>
               ))}
             </div>
           </Row>
-          <Row label="占用" desc="首数与体积都是此刻磁盘上的实际值。" id="storage-usage" title={cache?.directory}>
+          <Row label="占用" id="storage-usage" title={cache?.directory}>
             <div className="dlp__dir">
               <span className="dlp__path" title={cache?.directory}>
                 {cache ? cacheSizeLabel(cache.bytes) + ' · ' + cache.entries + ' 首' : '读取中…'}
@@ -110,12 +106,9 @@ export function StoragePane({ page }: { page: ReturnType<typeof useSettingsPage>
         </Rows>
       </SettingsCard>
 
-      <SettingsCard
-        title="磁盘占用"
-        hint="曲库、登录状态与下载的歌都在数据目录里；这里清掉的只有可再生文件。"
-      >
+      <SettingsCard title="磁盘占用">
         <Rows>
-          <Row label="数据目录" desc="设置、缓存、日志与下载记录都在这一处；打开后可以自己备份或搬走。" title={page.storage?.userData}>
+          <Row label="数据目录" title={page.storage?.userData}>
             <div className="dlp__dir">
               <span className="dlp__path" title={page.storage?.userData}>
                 {page.storage?.userDataBytes != null
@@ -127,7 +120,7 @@ export function StoragePane({ page }: { page: ReturnType<typeof useSettingsPage>
               </button>
             </div>
           </Row>
-          <Row label="垃圾文件" desc="日志与崩溃转储可以立刻删；界面缓存被 Chromium 占着，下次启动前才清得掉。" id="storage-junk">
+          <Row label="垃圾文件" id="storage-junk">
             <div className="settings__control-stack">
               {junk ? (
                 <span className="settings__number">
@@ -179,7 +172,6 @@ export function StoragePane({ page }: { page: ReturnType<typeof useSettingsPage>
         ) : null}
       </SettingsCard>
 
-      <Note>清理界面缓存后，第一次打开某些页面会略慢；这是重新生成的代价，不是数据丢了。</Note>
     </>
   )
 }
