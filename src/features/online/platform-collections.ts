@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { bridge } from '../../bridge'
-import { listAvailableProviders } from './registry'
+import { canOpenAlbumPage, listAvailableProviders } from './registry'
 import { mergeShelves, normalizeTitle } from './shelf-merge'
 import type { ProviderCollectedAlbum, ProviderFollowedArtist, ProviderId } from './types'
 
@@ -88,7 +88,10 @@ async function loadCollectedAlbums(signed: Record<string, boolean>): Promise<Col
   const loads: Promise<CollectedAlbum[]>[] = []
 
   for (const provider of listAvailableProviders()) {
-    if (!provider.collectedAlbums || !signed[provider.id]) continue
+    // 有这条通道、也真有专辑页才收：不然收藏页里的卡片点下去是「这个平台还没有专辑页」。
+    if (!provider.collectedAlbums || !canOpenAlbumPage(provider.id) || !signed[provider.id]) {
+      continue
+    }
     loads.push(
       provider
         .collectedAlbums()

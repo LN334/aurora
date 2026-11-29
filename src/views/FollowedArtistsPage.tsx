@@ -1,6 +1,11 @@
 import { useMemo, useState } from 'react'
 import type { ShellRoute } from '../app/shell'
-import { anySourceSigned, useFollowedArtists, useSignedInPlatforms } from '../features/online/platform-collections'
+import {
+  anySourceSigned,
+  useFollowedArtists,
+  useSignedInPlatforms
+} from '../features/online/platform-collections'
+import { canOpenArtistPage } from '../features/online/registry'
 import { remoteImageUrl, sizedImage } from '../features/player/urls'
 import { openOnlineArtist } from '../features/refs/navigate'
 import { Artwork } from '../ui/Artwork'
@@ -80,7 +85,9 @@ export function FollowedArtistsPage({ onNavigate }: { onNavigate(route: ShellRou
                * 于是那一张卡不挂点击——比点进去报错好。
                */
               const routeId = Number(artist.id)
-              const openable = Number.isFinite(routeId) && routeId > 0
+              // 有 id 还不够：这家平台开不出艺人页时，卡片点下去就是死路。
+              const openable =
+                Number.isFinite(routeId) && routeId > 0 && canOpenArtistPage(artist.providerId)
               /*
                * 不可点的那几张（QQ 只给 mid，转不成路由用的数字 id）不做成按钮：
                * 按钮点了没反应，比不是按钮更让人以为界面坏了。

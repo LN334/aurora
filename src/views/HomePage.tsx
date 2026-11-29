@@ -26,6 +26,7 @@ import { usePlatformLiked } from '../features/online/platform-liked'
 import { usePushPlatforms } from '../features/online/push-platforms'
 import { useRoamPlatforms } from '../features/player/roam-sources'
 import { useCollectedAlbums } from '../features/online/platform-collections'
+import { sourceLabelById } from '../features/online/registry'
 import { collectedOnly, useAccountPlaylists } from '../features/online/playlist-cards'
 import { picksByProvider, useRecommendedPlaylists } from '../features/online/recommended'
 import { SLOTS } from '../features/online/slots'
@@ -295,7 +296,8 @@ export function HomePage({ onNavigate }: HomeViewProps) {
       for (const on of row.platforms) {
         if (seen.has(on.providerId)) continue
         seen.add(on.providerId)
-        out.push(on.providerLabel.replace(/\s*音乐$/, ''))
+        // 简称由注册表给（`sourceLabelById`），别再拿长名裁字冒充简称。
+        out.push(sourceLabelById(on.providerId))
       }
     }
     return out

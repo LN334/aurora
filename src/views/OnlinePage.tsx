@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ShellRoute } from '../app/shell'
 import { supportsCapability } from '../features/online/capability'
-import { sourceLabelById, getProvider } from '../features/online/registry'
+import { canOpenAlbumPage, canOpenArtistPage, sourceLabelById, getProvider } from '../features/online/registry'
 import { songsAcrossPlatforms } from '../features/online/artist-merge'
 import { albumAcrossPlatforms, type AlbumOnPlatform } from '../features/online/album-unify'
 import { mergeVersions, sourcesOf } from '../features/online/unify'
@@ -362,6 +362,12 @@ function AlbumPage({ providerId, id }: { providerId: string; id: number }) {
     }
   }, [providerId, id])
 
+  /*
+   * 艺人名做不做成按钮，看这家平台开不开得出艺人页。QQ 就没有艺人接口，
+   * 照 id 做成可点只会落到「这个平台还没有艺人页」——那是死路，不如纯文字。
+   */
+  const artistsOpenable = canOpenArtistPage(providerId)
+
   return (
     <div className="col ol-page">
       <DetailHero
@@ -374,15 +380,19 @@ function AlbumPage({ providerId, id }: { providerId: string; id: number }) {
             {artists.map((person, index) => (
               <span key={person.id + ':' + index}>
                 {index > 0 ? <span className="sep2">/</span> : null}
-                <button
-                  className="dp__link"
-                  type="button"
-                  onClick={(event) =>
-                    openOnlineArtist(providerId as ProviderId, person.id, event.currentTarget)
-                  }
-                >
-                  {person.name}
-                </button>
+                {artistsOpenable && person.id > 0 ? (
+                  <button
+                    className="dp__link"
+                    type="button"
+                    onClick={(event) =>
+                      openOnlineArtist(providerId as ProviderId, person.id, event.currentTarget)
+                    }
+                  >
+                    {person.name}
+                  </button>
+                ) : (
+                  <span>{person.name}</span>
+                )}
               </span>
             ))}
           </>
@@ -720,12 +730,18 @@ function ArtistPage({ providerId, id }: { providerId: string; id: number }) {
         ) : albums.length > 0 ? (
           <div className="ol-grid">
             {albums.map((album) => (
+              /* 艺人页在、专辑页不在的平台（汽水就没做专辑页）不该给出按钮。 */
               <button
                 key={album.id}
                 className="ol-alb"
                 type="button"
-                onClick={(event) => openOnlineAlbum(providerId, album.id, event.currentTarget)}
-                title={`打开《${album.name}》`}
+                disabled={!canOpenAlbumPage(providerId)}
+                onClick={
+                  canOpenAlbumPage(providerId)
+                    ? (event) => openOnlineAlbum(providerId, album.id, event.currentTarget)
+                    : undefined
+                }
+                title={canOpenAlbumPage(providerId) ? `打开《${album.name}》` : '这个平台没有专辑页'}
               >
                 <span className="ol-alb__art">
                   {album.coverUrl ? (

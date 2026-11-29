@@ -24,7 +24,7 @@ import { ConfirmModal } from './views/ConfirmModal'
 import { usePresence } from './ui/presence'
 import { flyToRemembered, watchCoverClicks } from './ui/fly-cover'
 import { addTrackToOnlinePlaylist, removeTrackFromOnlinePlaylist, reportWrite } from './features/online/playlist-write'
-import { getProvider } from './features/online/registry'
+import { getProvider, sourceLabelById } from './features/online/registry'
 import { useAccountPlaylists } from './features/online/playlist-cards'
 import { PlaylistsPage } from './views/PlaylistsPage'
 import { startRoam, useRoam } from './features/player/roam-session'
@@ -271,7 +271,8 @@ export function App() {  if (!isNative) {
           (card) =>
             card.ownership === 'mine' && Boolean(getProvider(card.providerId)?.playlists?.addTracks)
         )
-        .map((card) => ({ key: card.key, name: card.name, providerLabel: card.providerLabel })),
+        // 菜单副行只报简称：全站平台标识只有一套写法（见 src/ui/SourceMarks.tsx）。
+        .map((card) => ({ key: card.key, name: card.name, providerLabel: sourceLabelById(card.providerId) })),
     [accountPlaylists.cards]
   )
 

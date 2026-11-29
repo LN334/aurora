@@ -194,9 +194,11 @@ export async function qqSearch(
   const response = await requestSearch({ keywords, limit })
   const result = normalizeSearch(response, limit)
 
-  for (const song of result.songs) {
-    remember(song.id, song.songmid, song.mediaMid, song.paid)
-  }
+  // 走 rememberAll 而不是逐首 remember：搜索结果里带着 `album.mid`，那是之后
+  // 打开专辑页的唯一凭据（`qqAlbum(id)` 只认 id→mid 表，查不到就返回 null，
+  // 页面会显示「这张专辑没有取到内容」）。以前这里只记歌不记专辑，于是首页
+  // 推荐专辑点得进去、搜索页点进去是空的。
+  rememberAll(result.songs)
   // `type` does not reach upstream: `requestSearch` fixes `type: 'song'`
   // (see transport.ts) and reshapes the answer into the pre-migration
   // envelope, so the sections are identical for every value. Upstream could

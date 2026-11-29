@@ -1,4 +1,5 @@
-﻿import { openOnlineAlbum, openOnlineArtist, refOfTrack } from '../features/refs/navigate'
+﻿import { canOpenArtistPage } from '../features/online/registry'
+import { openOnlineAlbum, openOnlineArtist, refOfTrack } from '../features/refs/navigate'
 import type { Track } from '../types'
 
 /**
@@ -90,7 +91,7 @@ export function ArtistName({ track, className, text }: NameProps) {
         {parts.map((person, index) => (
           <span key={person.id + ':' + index}>
             {index > 0 ? <span className="name-sep">/</span> : null}
-            {person.id ? (
+            {person.id && canOpenArtistPage(providerId) ? (
               <NameRef
                 title={'去 ' + person.name + ' 的页面'}
                 go={(origin) => openOnlineArtist(providerId, person.id, origin)}
@@ -108,7 +109,7 @@ export function ArtistName({ track, className, text }: NameProps) {
 
   const label = text ?? track.artist
   const id = refOfTrack(track).artist
-  if (!id) return <span className={className}>{label}</span>
+  if (!id || !canOpenArtistPage(providerId)) return <span className={className}>{label}</span>
   return (
     <NameRef className={className} title={'去 ' + label + ' 的页面'} go={(origin) => openOnlineArtist(providerId, id, origin)}>
       {label}
@@ -144,7 +145,7 @@ export function ArtistById({
   name: string
   className?: string
 }) {
-  if (!id) return <span className={className}>{name}</span>
+  if (!id || !canOpenArtistPage(providerId)) return <span className={className}>{name}</span>
   return (
     <NameRef className={className} title={'去 ' + name + ' 的页面'} go={(origin) => openOnlineArtist(providerId, id, origin)}>
       {name}

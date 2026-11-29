@@ -48,6 +48,21 @@ export function getProvider(id: ProviderId): OnlineMusicProvider | null {
 }
 
 /**
+ * 界面判据：这个平台的艺人页 / 专辑页开得出来吗。
+ *
+ * 给「一个名字要不要做成按钮」用。光有 id 不够——QQ 没有艺人接口、汽水没有
+ * 专辑页，照着 id 做成可点，点下去只会落到「这个平台还没有艺人页」。判据与别处
+ * 同一套：声明可用 **且** 确实实现（见 `capability.ts`）。
+ */
+export function canOpenArtistPage(providerId: string): boolean {
+  return supportsCapability(getProvider(providerId as ProviderId), 'artists')
+}
+
+export function canOpenAlbumPage(providerId: string): boolean {
+  return supportsCapability(getProvider(providerId as ProviderId), 'albums')
+}
+
+/**
  * Every registered provider, in registration order.
  *
  * Not filtered by `available()`: a caller that wants "what can I offer the user"
