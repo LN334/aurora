@@ -4,12 +4,12 @@ import { anySourceSigned, useCollectedAlbums, useSignedInPlatforms } from '../fe
 import { remoteImageUrl, sizedImage } from '../features/player/urls'
 import { openOnlineAlbum } from '../features/refs/navigate'
 import { Artwork } from '../ui/Artwork'
+import { SourceMarks } from '../ui/SourceMarks'
 import { ArtistById } from '../ui/NameRef'
 import { Note } from '../ui/icons'
 import { EmptyState } from '../ui/EmptyState'
 import { ShelfSearch, shelfMatches } from '../ui/ShelfSearch'
 import { FILTER_EVENT } from '../ui/filter-event'
-import { sourceLabelById } from '../features/online/registry'
 
 /**
  * 收藏专辑。
@@ -90,20 +90,18 @@ export function CollectionsPage({ onNavigate }: { onNavigate(route: ShellRoute):
                     fallback={<Note size={18} />}
                   />
                 </span>
-                {/* 色点必须在封面外面：圆形封面会把它裁掉。悬停才说名字，不给卡片加高度。 */}
-                <span className="rh-card__dots">
-                  {album.providers.map((id) => (
-                    <span key={id} className={'src-dot src-dot--' + id} title={sourceLabelById(id)} />
-                  ))}
-                </span>
                 <span className="rh-card__title">{album.name}</span>
                 <span className="rh-card__sub">
-                  {album.providerLabel}
-                  {album.artistName ? ' · ' : null}
                   {album.artistName ? (
                     <ArtistById providerId={album.providerId} id={album.artistId} name={album.artistName} />
                   ) : null}
                 </span>
+                {/* 几家有它就在下面列几家：与首页的专辑行、播放页徽标同一套标记。 */}
+                {album.providers.length > 0 ? (
+                  <span className="rh-card__marks">
+                    <SourceMarks sources={album.providers} />
+                  </span>
+                ) : null}
               </button>
             ))}
           </div>

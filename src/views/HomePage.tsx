@@ -35,6 +35,7 @@ import { interleaveBySource, ringSlice } from '../features/online/fresh-window'
 import { useSourceOrder } from '../features/settings/source-order'
 import type { Track } from '../types'
 import { Artwork } from '../ui/Artwork'
+import { SourceMarks } from '../ui/SourceMarks'
 import { SkeletonAlbums, SkeletonCards, SkeletonFresh } from '../ui/Skeleton'
 import { formatSince, formatSpan, formatTime } from '../ui/format'
 import { toast } from '../ui/toast'
@@ -790,7 +791,7 @@ export function HomePage({ onNavigate }: HomeViewProps) {
                     fallback={<Note size={20} />}
                     priority={at < 6}
                   />
-                  <span className={'pl-card__src src-dot--' + row.providerId}>{row.providerLabel}</span>
+                  <SourceMarks variant="pill" className="rh-card__srcs" sources={[row.providerId]} />
                 </span>
                 <span className="rh-card__title">{row.name}</span>
                 {row.creator ? <span className="rh-card__sub">{row.creator}</span> : null}
@@ -869,9 +870,10 @@ export function HomePage({ onNavigate }: HomeViewProps) {
                           <ArtistById providerId={row.providerId} id={row.artistId} name={row.artistName} />
                         </span>
                         {row.platforms.length > 0 ? (
-                          <span className="rh-alb-row__srcs">
-                            {row.platforms.map((on) => on.providerLabel).join(' / ')}
-                          </span>
+                          <SourceMarks
+                            className="rh-alb-row__srcs"
+                            sources={row.platforms.map((on) => on.providerId)}
+                          />
                         ) : null}
                       </span>
                     </span>

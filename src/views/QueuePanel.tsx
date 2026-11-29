@@ -62,7 +62,7 @@ function QueueRow({ trackIndex, track, liked, label, isCurrent, playing, inRoom,
             面板本来就窄，一列「本机」只会挤掉标题。
           */}
           {track.source && track.source !== 'local' ? (
-            <span className={`badge trk__src queue-row__src trk__src--${track.source}`}>
+            <span className="badge trk__src queue-row__src" data-src={track.source}>
               {sourceLabelById(track.source)}
             </span>
           ) : null}

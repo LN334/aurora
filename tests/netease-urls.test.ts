@@ -108,5 +108,7 @@ test('a CDN-sized image is not handed to the main process for a second resize', 
   assert.equal(remoteImageUrl(cdn, 300), `${REMOTE_SCHEME}://image/${encodeURIComponent(cdn)}`)
 
   const other = 'https://y.gtimg.cn/music/photo_new/T002R300x300M000abc.jpg'
-  assert.equal(remoteImageUrl(other, 300), `${REMOTE_SCHEME}://image/n300/${encodeURIComponent(other)}`)
+  /* 尺寸先抬到梯级上（300 与 360 并到 400），同一张封面才不会按界面各下一遍。 */
+  assert.equal(remoteImageUrl(other, 300), `${REMOTE_SCHEME}://image/n400/${encodeURIComponent(other)}`)
+  assert.equal(remoteImageUrl(other, 300), remoteImageUrl(other, 360))
 })

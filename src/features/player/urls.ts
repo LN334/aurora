@@ -66,12 +66,33 @@ export function relayStreamUrl(upstream: string): string {
   return `${REMOTE_SCHEME}://stream/relay/${encodeURIComponent(upstream)}`
 }
 
+/**
+ * 封面请求的尺寸梯级。
+ *
+ * 以前每个界面各要一个尺寸：列表 96、快捷卡 120、专辑行 240、卡片 300/360、
+ * 详情 400。主进程的封面缓存按「尺寸 + 上游地址」分开存，于是同一张封面从首页
+ * 点进详情**要再下一次 400 的那份**——明明上一页刚把它拉过。梯级把近似的尺寸
+ * 并成一档：卡片 360 与详情 400 都要 400 那份，点进详情时缓存里直接有。
+ *
+ * 只并「眼睛看不出差别」的档：96 的列表行不会被抬到 400（几十行一起放大很亏），
+ * 1000 的大图另有自己一档（舞台、播放页大封面）。
+ */
+const COVER_STEPS = [64, 96, 128, 240, 400, 1000]
+
+/** 把任意请求尺寸抬到梯级上最近的一档（取上限，宁大勿糊）。 */
+export function coverStep(px: number): number {
+  if (!Number.isFinite(px) || px <= 0) return 0
+  for (const step of COVER_STEPS) if (px <= step) return step
+  return COVER_STEPS[COVER_STEPS.length - 1]
+}
+
 export function remoteImageUrl(upstream: string, px?: number): string {
   /*
    * 已经带 `param=` 的地址是网易云图床按尺寸给过的小图（见 sizedImage），
    * 主进程再缩一次只会多花一次解码和重编码，画质还掉一档。
    */
-  const size = px && px > 0 && !/[?&]param=/.test(upstream) ? `n${Math.round(px)}/` : ''
+  const step = px && px > 0 ? coverStep(px) : 0
+  const size = step > 0 && !/[?&]param=/.test(upstream) ? `n${step}/` : ''
   return `${REMOTE_SCHEME}://image/${size}${encodeURIComponent(upstream)}`
 }
 
@@ -108,7 +129,9 @@ export function sizedImage(upstream: string, px: number): string {
      * 顺带把地址缩短了一大截。
      */
     url.search = ''
-    url.searchParams.set('param', `${px}y${px}`)
+    /* 与 remoteImageUrl 共用梯级：同一张封面在卡片和详情页拿到同一个地址。 */
+    const step = coverStep(px)
+    url.searchParams.set('param', `${step}y${step}`)
     return url.toString()
   } catch {
     return upstream

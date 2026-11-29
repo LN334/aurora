@@ -353,7 +353,8 @@ export function TrackList({ tracks, currentId, playing, onPlayAt, onMenu }: Trac
                     return (
                       <span
                         key={platform}
-                        className={`badge trk__src trk__src--${platform}${marked ? ' is-liked' : ''}`}
+                        className={`badge trk__src${marked ? ' is-liked' : ''}`}
+                        data-src={platform}
                       >
                         {/*
                          * 心只在「这家收了」时出现。每家都挂一颗灰心的话，一屏

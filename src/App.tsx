@@ -78,6 +78,7 @@ import type { Route } from './app/routing'
 import {
   SHELL_EYEBROWS,
   SHELL_TITLES,
+  bootShell,
   initialShell,
   routeToShell,
   sameShell,
@@ -155,8 +156,13 @@ export function App() {  if (!isNative) {
     console.log('[boot] react committed', Math.round(performance.now()))
   }, [])
 
-  const [stack, setStack] = useState<ShellRoute[]>(() => [initialShell()])
-  const [cursor, setCursor] = useState(0)
+  /*
+   * 开屏那一条历史。上次停在播放页、或地址栏指着详情页时，栈底垫一层首页：
+   * 否则 cursor 是 0，后退与 Esc 都没有可退的地方——「点返回没反应」就是这么来的。
+   */
+  const [boot] = useState(() => bootShell(initialShell()))
+  const [stack, setStack] = useState<ShellRoute[]>(boot.stack)
+  const [cursor, setCursor] = useState(boot.cursor)
   const commitPageChange = useCallback((update: () => void) => {
     /*
      * 换页不再包 View Transition。

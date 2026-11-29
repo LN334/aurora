@@ -23,6 +23,7 @@ import { NameModal } from './NameModal'
 import { formatSpan } from '../ui/format'
 import { Note, Play } from '../ui/icons'
 import { TrackList, type TrackMenuRequest } from '../ui/TrackList'
+import { SourceMarks } from '../ui/SourceMarks'
 import { ShelfSearch } from '../ui/ShelfSearch'
 import { FILTER_EVENT } from '../ui/filter-event'
 import { filterPlaylistRows } from '../features/library/playlist-filter'
@@ -163,7 +164,8 @@ function PlaylistPage({
           { value: rows.length, label: '曲目' },
           { value: rows.length > 0 ? formatSpan(total) : '—', label: '时长' },
           { value: summary?.creator || '—', label: '创建者' },
-          { value: provider?.displayName ?? providerId, label: '平台' }
+          /* 全站只认「色点 + 简称」：这里以前印的是长名纯文本「网易云音乐」。 */
+          { value: <SourceMarks sources={[providerId]} />, label: '平台' }
         ]}
       />
 
@@ -282,6 +284,8 @@ function AlbumPage({ providerId, id }: { providerId: string; id: number }) {
   const [brief, setBrief] = useState('')
   const [tracks, setTracks] = useState<Track[]>([])
   const [others, setOthers] = useState<AlbumOnPlatform[]>([])
+  /* 别家的同一张碟问过没有：没问清之前页头不写「来源」，免得先说一家再改口。 */
+  const [crossChecked, setCrossChecked] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   const currentTrack = usePlayer((s) => (s.index >= 0 ? (s.queue[s.index] ?? null) : null))
@@ -291,6 +295,7 @@ function AlbumPage({ providerId, id }: { providerId: string; id: number }) {
     let live = true
     setTracks([])
     setOthers([])
+    setCrossChecked(false)
     setError(null)
 
     const load = async () => {
@@ -341,7 +346,9 @@ function AlbumPage({ providerId, id }: { providerId: string; id: number }) {
           tracks: rows
         }
         void albumAcrossPlatforms(primary, sourceOrder()).then((across) => {
-          if (!live || across.others.length === 0) return
+          if (!live) return
+          setCrossChecked(true)
+          if (across.others.length === 0) return
           setOthers(across.others)
           setTracks(across.tracks)
         })
@@ -394,10 +401,20 @@ function AlbumPage({ providerId, id }: { providerId: string; id: number }) {
         stats={[
           { value: tracks.length, label: '曲目' },
           { value: year ? String(year) : '—', label: '发行' },
-          {
-            value: [sourceLabelById(providerId), ...others.map((other) => other.label)].join(' · '),
-            label: '来源'
-          }
+          /*
+           * 来源这一列等别家问完再写。以前先把主平台的长名挂上去、别家到了再改口，
+           * 点进来先看见「网易云音乐」、半秒后变成「网易云 · QQ」——看着像画错了。
+           */
+          ...(crossChecked
+            ? [
+                {
+                  value: (
+                    <SourceMarks sources={[providerId, ...others.map((other) => other.providerId)]} />
+                  ),
+                  label: '来源'
+                }
+              ]
+            : [])
         ]}
         brief={brief}
       />
@@ -620,7 +637,6 @@ function ArtistPage({ providerId, id }: { providerId: string; id: number }) {
     for (const track of shown) for (const id of sourcesOf(track, order)) set.add(id)
     return [...set]
   }, [shown])
-  const sourceText = usedSources.length > 0 ? usedSources.map(sourceLabelById).join(' + ') : platform?.displayName ?? '在线'
 
   return (
     <div className="col ol-page">
@@ -644,7 +660,14 @@ function ArtistPage({ providerId, id }: { providerId: string; id: number }) {
         stats={[
           { value: counts ? counts.songs : hot.length, label: '曲目' },
           { value: counts && counts.albums > 0 ? counts.albums : '—', label: '专辑' },
-          { value: sourceText, label: '来源', highlight: usedSources.length > 1 }
+          /*
+           * 和专辑页同一个规矩：来源用同一套「色点 + 简称」。没有歌时不拿平台的
+           * 长名顶上（那正是「这一页叫酷狗音乐、下一行叫酷狗」的来源），先留空档。
+           */
+          {
+            value: usedSources.length > 0 ? <SourceMarks sources={usedSources} /> : '—',
+            label: '来源'
+          }
         ]}
         brief={brief}
       />

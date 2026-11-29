@@ -3,6 +3,7 @@ import { test } from 'node:test'
 import {
   albumCoverUrl,
   findMembershipFlag,
+  normalizeAlbumSongs,
   normalizeLyrics,
   normalizeQr,
   normalizeSearch,
@@ -376,4 +377,52 @@ test('QQ accepts exactly the four shared tiers and nothing else', () => {
   for (const bad of ['128', '320', 'm4a', 'flac', 'ape', 'hires', '', null, 128, undefined]) {
     assert.equal(isQqQuality(bad), false, String(bad))
   }
+})
+
+// --- the album tracklist, in both envelopes --------------------------------
+
+test('album songs are read from the flat response.data.list shape', () => {
+  /*
+   * 2026-11 实测：/getAlbumInfo 把曲目摊在 response.data.list[] 里，字段名是
+   * songmid / songname / singer / albummid / albumname / interval。以前只认
+   * albumSonglist.data.songList，于是整张碟 0 首、跨平台比对也没有参照。
+   */
+  const songs = normalizeAlbumSongs({
+    body: {
+      response: {
+        code: 0,
+        data: {
+          name: '蛰伏',
+          list: [
+            {
+              songmid: '003abcXYZ',
+              songname: '蛰伏',
+              interval: 233,
+              singer: [{ mid: '0025abcd', name: '柯暮卿' }],
+              albummid: '001B4A2O2EB8Rr',
+              albumid: 108285331,
+              albumname: '蛰伏'
+            }
+          ]
+        }
+      }
+    }
+  })
+  assert.equal(songs.length, 1)
+  assert.equal(songs[0]?.mid, '003abcXYZ')
+  assert.equal(songs[0]?.name, '蛰伏')
+  assert.equal(songs[0]?.duration, 233)
+  assert.equal(songs[0]?.album.mid, '001B4A2O2EB8Rr')
+  assert.equal(songs[0]?.artists[0]?.name, '柯暮卿')
+})
+
+test('the older albumSonglist envelope still maps, and an empty one stays empty', () => {
+  const older = normalizeAlbumSongs({
+    body: { response: { albumSonglist: { data: { songList: [{ songInfo: { songmid: 'x1', songname: 'A' } }] } } } }
+  })
+  assert.equal(older.length, 1)
+  assert.equal(older[0]?.name, 'A')
+
+  assert.deepEqual(normalizeAlbumSongs({ body: { response: { code: 0, data: {} } } }), [])
+  assert.deepEqual(normalizeAlbumSongs(undefined), [])
 })

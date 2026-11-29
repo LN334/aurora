@@ -4,6 +4,7 @@ import test from 'node:test'
 import {
   SHELL_EYEBROWS,
   SHELL_TITLES,
+  bootShell,
   routeToShell,
   sameShell,
   shellFromHash,
@@ -94,4 +95,21 @@ test('两张页头表覆盖同一批页面', () => {
   // 歌单页要标题（左栏那一项叫「歌单」），但眉标留空：页面自己已经写了 PLAYLIST。
   assert.equal(SHELL_TITLES.playlist, '歌单')
   assert.equal(SHELL_EYEBROWS.playlist, '')
+})
+test('启动历史：非首页进来也退得回去', () => {
+  /*
+   * 「后台关掉再打开，落在播放页，然后返回键没反应」——栈里只有播放页一项，
+   * cursor 是 0。垫一层首页之后仍停在播放页，但退一步有地方可去。
+   */
+  assert.deepEqual(bootShell({ view: 'nowplaying', id: 'netease/123' }), {
+    stack: [{ view: 'home' }, { view: 'nowplaying', id: 'netease/123' }],
+    cursor: 1
+  })
+  // 详情页从地址栏直接进来同理：退一步是首页，而不是退不出去。
+  assert.deepEqual(bootShell({ view: 'onlinealbum', id: 'netease/18915' }), {
+    stack: [{ view: 'home' }, { view: 'onlinealbum', id: 'netease/18915' }],
+    cursor: 1
+  })
+  // 本来就在首页：不再垫一层，免得要按两次才「回到首页」。
+  assert.deepEqual(bootShell({ view: 'home' }), { stack: [{ view: 'home' }], cursor: 0 })
 })

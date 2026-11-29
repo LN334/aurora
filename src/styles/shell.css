@@ -1387,10 +1387,9 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* 平台标记自己带颜色和字号，这里只保证它不参与截断（名字让位）。 */
 .rh-alb-row__srcs {
   flex: none;
-  color: var(--text-mid);
-  opacity: 0.75;
 }
 
 /* 今天听什么：内容区第一块。左文右图，一张卡把「现在就能听」说清楚。 */
@@ -2451,18 +2450,6 @@
   border-radius: 50%;
   background: var(--src-dot, rgb(var(--tint-rgb) / 0.4));
 }
-.np__badge--netease {
-  --src-dot: #d9524e;
-}
-.np__badge--qq {
-  --src-dot: #3fa86a;
-}
-.np__badge--kugou {
-  --src-dot: #2f8fe0;
-}
-.np__badge--qishui {
-  --src-dot: #7c8798;
-}
 
 /* 顶部那行搬去外壳页头后，主体自己撑开垂直空间。 */
 .np {
@@ -3309,48 +3296,66 @@
 }
 
 /*
- * 书架卡片上的多平台色点：同名合并后，几家有它就亮几颗。
+ * 书架卡片（收藏专辑、关注艺人）底下的平台标记行。
  *
- * 放在封面上会被圆形裁掉——圆形裁切的正是左下角这块。改到封面下面一行，
- * 与标题同列居中。
+ * 封面是圆角矩形或圆的，角上放不下东西，所以这一行排在标题下面；
+ * 左边对齐卡片，右边界不越出卡片宽度。
  */
-.rh-card__dots {
+.rh-card__marks {
   display: flex;
-  justify-content: center;
-  gap: 4px;
   align-self: stretch;
   margin-top: 4px;
   pointer-events: none;
 }
 
-/* ---- 歌单页：来源筛选与平台角标 ------------------------------------------ */
-/* 平台只在一个圆点和一枚小标上区分，不染整张卡：卡片之间要能并排比较。 */
+/* ---- 平台标记：色点 + 简称，全站一套 ------------------------------------ */
+/*
+ * 平台只在一个圆点和一枚小标上区分，不染整张卡：卡片之间要能并排比较。
+ *
+ * 颜色只在这里写一次。任何带 data-src 的元素——标记、列表行徽章、播放页徽标、
+ * 封面胶囊——都从 --src-dot 取色，加一家平台只加一行，不会再出现「这一页是红的、
+ * 那一页还是灰的」。
+ */
+[data-src='local'] { --src-dot: #e0926a; }
+[data-src='netease'] { --src-dot: #d9524e; }
+[data-src='qq'] { --src-dot: #3fa86a; }
+[data-src='kugou'] { --src-dot: #2f8fe0; }
+[data-src='qishui'] { --src-dot: #7c8798; }
+[data-src='bilibili'] { --src-dot: #fb7299; }
 
-.src-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--text-low);
-  flex: none;
+.src-marks {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 10px;
+  min-width: 0;
 }
-.src-dot--local { background: #e0926a; }
-.src-dot--netease { background: #d9524e; }
-.src-dot--qq { background: #3fa86a; }
-.src-dot--kugou { background: #2f8fe0; }
-.src-dot--qishui { background: #7c8798; }
-.pl-card .rh-card__art { position: relative; }
-.pl-card__src {
-  position: absolute;
-  left: 9px;
-  bottom: 9px;
+.src-marks__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: var(--fs-micro);
+  line-height: 16px;
+  letter-spacing: 0.02em;
+  color: var(--text-mid);
+  white-space: nowrap;
+}
+.src-marks__dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--src-dot, var(--text-low));
+}
+/* 压在封面上的那一版：半透明底，浅色与深色封面上都读得清。 */
+.src-marks--pill {
+  gap: 4px;
+}
+.src-marks--pill .src-marks__item {
   padding: 2px 8px;
   border-radius: 999px;
   background: rgb(var(--plane-rgb) / 0.68);
   color: var(--text-hi);
-  font-size: var(--fs-micro);
-  line-height: 16px;
-  letter-spacing: 0.02em;
-  pointer-events: none;
 }
 
 /* =============================================================================
@@ -3374,24 +3379,18 @@
 }
 
 /*
- * 一张卡挂好几家时的平台标。原先每枚 .pl-card__src 都自己绝对定位到左下角，
- * 两家同时出现会叠在一起；改成容器定位、里面的标横着排，放不下就换行。
+ * 一张卡挂好几家时的平台标。原先每枚标都自己绝对定位到左下角，两家同时出现
+ * 会叠在一起；改成容器定位、里面的标横着排，放不下就换行。
+ *
+ * 容器就是 `<SourceMarks className="rh-card__srcs">`：定位归这里，每一枚标
+ * 的长相归 .src-marks--pill，两边都不重写对方的规矩。
  */
 .rh-card__srcs {
   position: absolute;
   left: 9px;
   bottom: 9px;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
   max-width: calc(100% - 18px);
   pointer-events: none;
-}
-
-.rh-card__srcs .pl-card__src {
-  position: static;
-  left: auto;
-  bottom: auto;
 }
 
 /*

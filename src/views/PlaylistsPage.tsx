@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import type { ShellRoute } from '../app/shell'
 import { PLAYLIST_PROVIDERS, useAccountPlaylists, type PlaylistCard } from '../features/online/playlist-cards'
-import { getProvider } from '../features/online/registry'
+import { getProvider, sourceLabelById } from '../features/online/registry'
 import { useOnlineStore } from '../features/online/store'
 import type { ProviderId } from '../features/online/types'
 import { remoteImageUrl, sizedImage } from '../features/player/urls'
@@ -234,7 +234,7 @@ function Card({ row }: { row: PlaylistCard }) {
       </span>
       <span className="rh-card__title">{row.name}</span>
       <span className="rh-card__sub">
-        {row.trackCount > 0 ? row.trackCount + ' 首' : row.providerLabel}
+        {row.trackCount > 0 ? row.trackCount + ' 首' : sourceLabelById(row.providerId)}
         {row.creator ? ' · ' + row.creator : ''}
       </span>
     </button>

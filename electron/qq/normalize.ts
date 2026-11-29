@@ -855,27 +855,39 @@ export function normalizeAlbumInfo(response: unknown, mid: string): QqAlbumDetai
   }
 }
 
+/** 第一个非空的候选；全都空就是「这家确实没给曲目」。 */
+function firstNonEmpty(...candidates: readonly unknown[][]): unknown[] {
+  for (const candidate of candidates) if (candidate.length > 0) return candidate
+  return []
+}
+
 /**
  * The tracklist of one album.
  *
- * Live shape: `body.response.albumSonglist.data.songList[]`, each entry wrapping
- * the song under `songInfo`. The flat writers exist because older builds of the
- * package answered `data.songList` directly.
+ * 2026-11 起上游 `/getAlbumInfo` 把曲目直接摊在 `body.response.data.list[]`
+ * 里（每行就是一首歌：songmid / songname / singer / albummid / interval），
+ * 老形状 `body.response.albumSonglist.data.songList[]`（每行包一层 songInfo）
+ * 仍然存在，只是这张专辑走的是新形状。**只看老形状时整张碟会显示「0 首」**，
+ * 于是详情页的跨平台比对没有参照、别家也永远补不上——所以两种都试。
  */
 export function normalizeAlbumSongs(response: unknown): QqSong[] {
   const body = record(record(response).body ?? response)
   const albumSonglist = record(record(body.response).albumSonglist)
   const data = record(albumSonglist.data)
-  const rows =
-    list(data.songList).length > 0
-      ? list(data.songList)
-      : list(record(body.response).songList).length > 0
-        ? list(record(body.response).songList)
-        : list(data.songs)
+  const reply = record(record(body.response).data)
+  const rows = firstNonEmpty(
+    list(data.songList),
+    list(record(body.response).songList),
+    list(data.songs),
+    list(reply.list),
+    list(data.list)
+  )
   const songs: QqSong[] = []
   for (const row of rows) {
     const entry = record(row)
-    const song = normalizeSong(record(entry.songInfo).mid ? entry.songInfo : entry)
+    /* 认「有没有包一层」看 key 数量，不看某个具体字段：老信封里也可能是 songmid。 */
+    const wrapped = record(entry.songInfo)
+    const song = normalizeSong(Object.keys(wrapped).length > 0 ? wrapped : entry)
     if (song) songs.push(song)
   }
   return songs

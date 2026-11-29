@@ -569,6 +569,69 @@ function imageResponse(body: Buffer, type: string, head: boolean): Response {
 }
 
 /**
+ * 读图片自身的尺寸，不解码像素。
+ *
+ * 缩图要先 `nativeImage.createFromBuffer` 把整张图解码一遍，几十张封面挤在首屏
+ * 时这段同步解码会把主进程的循环占满——真正慢的不是网络，是这里。而大半上游
+ * 本来就按尺寸给图（网易云的 `?param=96y96`、酷狗的图片模板），读头部四五个字节
+ * 就知道不必再缩，直接跳过解码。
+ *
+ * 认 JPEG / PNG / GIF / WebP 四种，认不出返回 null（当作需要缩，交给 nativeImage）。
+ */
+export function imageSizeOf(body: Buffer): { width: number; height: number } | null {
+  if (body.length < 24) return null
+  // PNG：8 字节签名 + IHDR
+  if (body.readUInt32BE(0) === 0x89504e47 && body.toString('latin1', 12, 16) === 'IHDR') {
+    return { width: body.readUInt32BE(16), height: body.readUInt32BE(20) }
+  }
+  // GIF：逻辑屏幕宽高是小端 16 位
+  const head6 = body.toString('latin1', 0, 6)
+  if (head6 === 'GIF87a' || head6 === 'GIF89a') {
+    return { width: body.readUInt16LE(6), height: body.readUInt16LE(8) }
+  }
+  // WebP：RIFF 容器，三种变体各自存尺寸
+  if (body.toString('latin1', 0, 4) === 'RIFF' && body.toString('latin1', 8, 12) === 'WEBP') {
+    const chunk = body.toString('latin1', 12, 16)
+    if (chunk === 'VP8 ') {
+      return { width: body.readUInt16LE(26) & 0x3fff, height: body.readUInt16LE(28) & 0x3fff }
+    }
+    if (chunk === 'VP8L') {
+      const bits = body.readUInt32LE(21)
+      return { width: (bits & 0x3fff) + 1, height: ((bits >> 14) & 0x3fff) + 1 }
+    }
+    if (chunk === 'VP8X') {
+      return { width: body.readUIntLE(24, 3) + 1, height: body.readUIntLE(27, 3) + 1 }
+    }
+    return null
+  }
+  // JPEG：跳过段表找 SOF，帧头里是高 2 字节
+  if (body[0] === 0xff && body[1] === 0xd8) {
+    let offset = 2
+    while (offset + 9 < body.length) {
+      if (body[offset] !== 0xff) {
+        offset += 1
+        continue
+      }
+      const marker = body[offset + 1]
+      if (marker === 0xd8 || marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) {
+        offset += 2
+        continue
+      }
+      const length = body.readUInt16BE(offset + 2)
+      if (length < 2) return null
+      const isSof =
+        marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc
+      if (isSof) {
+        if (offset + 9 >= body.length) return null
+        return { height: body.readUInt16BE(offset + 5), width: body.readUInt16BE(offset + 7) }
+      }
+      offset += 2 + length
+    }
+  }
+  return null
+}
+
+/**
  * 把封面缩到不超过 px 的边长。
  *
  * 用主进程里已有的 nativeImage，不引任何新依赖：几百 KB 的封面缩一张是毫秒级。
@@ -650,7 +713,10 @@ async function proxyImage(
 
     let body: Buffer = Buffer.from(await upstream.arrayBuffer())
     let outType = type
-    if (px > 0) {
+    /* 上游给的就是这个尺寸：读头部尺寸即可，别为了一次不必要的缩放把整张图解一遍。 */
+    const size = px > 0 ? imageSizeOf(body) : null
+    const alreadySmall = size !== null && size.width <= px && size.height <= px
+    if (px > 0 && !alreadySmall) {
       const shrunk = shrinkImage(body, px)
       if (shrunk) {
         body = shrunk.body

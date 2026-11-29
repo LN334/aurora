@@ -258,7 +258,7 @@ export function PlaylistDetailPage({
                     <span className="pl-track__title-text">{track.title || '（无标题）'}</span>
                     {/* 歌单常把几家平台的歌混在一起，标题后标一下来源。 */}
                     {track.source && track.source !== 'local' ? (
-                      <span className={`badge trk__src pl-track__src trk__src--${track.source}`}>
+                      <span className="badge trk__src pl-track__src" data-src={track.source}>
                         {sourceLabelById(track.source)}
                       </span>
                     ) : null}

@@ -1606,18 +1606,6 @@ input::placeholder {
   border-radius: 50%;
   background: var(--src-dot, rgb(var(--tint-rgb) / 0.4));
 }
-.badge.trk__src--netease {
-  --src-dot: #d9524e;
-}
-.badge.trk__src--qq {
-  --src-dot: #3fa86a;
-}
-.badge.trk__src--kugou {
-  --src-dot: #2f8fe0;
-}
-.badge.trk__src--qishui {
-  --src-dot: #7c8798;
-}
 /*
  * 徽章上那枚心：只在「这家收过」时出现。
  *
@@ -1645,7 +1633,8 @@ input::placeholder {
   background: rgb(var(--accent-rgb) / 0.14);
   color: var(--text-hi);
 }
-.badge.trk__src--local {
+/* 本机没有「平台」可言，只把边框和字提亮一档，色点仍是 --src-dot 那套。 */
+.badge.trk__src[data-src='local'] {
   border-color: rgb(var(--tint-rgb) / 0.14);
   color: var(--text-mid);
 }

@@ -4,11 +4,11 @@ import { anySourceSigned, useFollowedArtists, useSignedInPlatforms } from '../fe
 import { remoteImageUrl, sizedImage } from '../features/player/urls'
 import { openOnlineArtist } from '../features/refs/navigate'
 import { Artwork } from '../ui/Artwork'
+import { SourceMarks } from '../ui/SourceMarks'
 import { User } from '../ui/icons'
 import { EmptyState } from '../ui/EmptyState'
 import { ShelfSearch, shelfMatches } from '../ui/ShelfSearch'
 import { FILTER_EVENT } from '../ui/filter-event'
-import { sourceLabelById } from '../features/online/registry'
 
 /**
  * 关注的艺人。
@@ -94,14 +94,14 @@ export function FollowedArtistsPage({ onNavigate }: { onNavigate(route: ShellRou
                       fallback={<User size={18} />}
                     />
                   </span>
-                  {/* 圆形封面会把角上的东西裁掉，所以色点放在外面。 */}
-                  <span className="rh-card__dots">
-                    {artist.providers.map((id) => (
-                      <span key={id} className={'src-dot src-dot--' + id} title={sourceLabelById(id)} />
-                    ))}
-                  </span>
                   <span className="rh-card__title">{artist.name}</span>
                   <span className="rh-card__sub">{subtitle(artist)}</span>
+                  {/* 几位艺人合并成一张卡时，下面列全这几家：与收藏专辑同一套标记。 */}
+                  {artist.providers.length > 0 ? (
+                    <span className="rh-card__marks">
+                      <SourceMarks sources={artist.providers} />
+                    </span>
+                  ) : null}
                 </>
               )
 
@@ -133,17 +133,17 @@ export function FollowedArtistsPage({ onNavigate }: { onNavigate(route: ShellRou
  * 上游给计数就照写；一点计数都没有（酷狗的歌手行只给 id 与名字）时说清是哪一家，
  * 而不是写「还没有专辑」——那是我们没拿到这两个数，不是他真的一张都没有。
  */
-function subtitle(artist: {
-  albumCount?: number
-  musicCount?: number
-  providerLabel: string
-}): string {
+function subtitle(artist: { albumCount?: number; musicCount?: number }): string {
   const parts: string[] = []
   if (artist.albumCount !== undefined) {
     parts.push(artist.albumCount > 0 ? artist.albumCount + ' 张专辑' : '还没有专辑')
   }
   if (artist.musicCount) parts.push(artist.musicCount + ' 首歌')
-  return parts.length > 0 ? parts.join(' · ') : artist.providerLabel
+  /*
+   * 没有数目就不写这一行：这家是谁由下面那排平台标记回答，不再用长名兜底——
+   * 同一个平台在这一页叫「酷狗音乐」、在下一行叫「酷狗」，正是要收掉的不统一。
+   */
+  return parts.join(' · ')
 }
 
 /**

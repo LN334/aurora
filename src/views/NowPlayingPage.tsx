@@ -483,7 +483,7 @@ export function NowPlayingPage({
               {track.title}
             </h1>
             <div className="np__sub">
-              <span className={`np__badge np__badge--${originSource}`}>{originLabel}</span>
+              <span className="np__badge" data-src={originSource}>{originLabel}</span>
               <ArtistName track={track} text={track.artist || '未知艺人'} />
               {track.album ? <span className="np__dot">·</span> : null}
               {track.album ? (

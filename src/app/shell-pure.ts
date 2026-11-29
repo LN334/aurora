@@ -257,3 +257,23 @@ export function routeToShell(route: Route): ShellRoute {
 export function sameShell(a: ShellRoute, b: ShellRoute): boolean {
   return a.view === b.view && a.id === b.id
 }
+
+/**
+ * 启动时那一条历史。
+ *
+ * 应用会记住「上次停在哪一页」，也从地址栏 hash 里认页面。若那一页不是首页，
+ * 历史里就只有它自己——cursor 落在 0，后退按钮与 Esc 都没有可退的地方，
+ * 点了像是没反应，用户只能去找「回到首页」的标。
+ *
+ * 这里在栈底垫一层首页：进来仍停在原来那页（观感和以前一致），但退一步是
+ * 首页，符合「能退回去」的预期。首页本身不再垫，免得连按两次才见效。
+ */
+export interface ShellBoot {
+  stack: ShellRoute[]
+  cursor: number
+}
+
+export function bootShell(start: ShellRoute, home: ShellRoute = { view: 'home' }): ShellBoot {
+  if (sameShell(start, home)) return { stack: [start], cursor: 0 }
+  return { stack: [home, start], cursor: 1 }
+}
