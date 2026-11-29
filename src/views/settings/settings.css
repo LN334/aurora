@@ -310,13 +310,6 @@
   font-weight: 600;
 }
 
-.set-card__hint {
-  margin: 4px 0 0;
-  color: var(--text-low);
-  font-size: var(--fs-meta);
-  line-height: 1.65;
-}
-
 .set-card__body {
   display: flex;
   flex-direction: column;

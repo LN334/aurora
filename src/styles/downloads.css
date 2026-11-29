@@ -298,14 +298,6 @@
   border-color: rgb(var(--accent-rgb) / 0.3);
 }
 
-.dlp__note {
-  margin: 4px 0 2px;
-  padding: 0 2px;
-  font-size: var(--fs-micro);
-  line-height: 1.65;
-  color: var(--text-low);
-}
-
 .seg.is-muted button:disabled {
   opacity: 0.4;
   cursor: default;

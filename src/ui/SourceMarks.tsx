@@ -12,7 +12,7 @@ import { sourceLabelById } from '../features/online/registry'
  * 颜色也不在这里逐条写：`.src-marks__dot` 读 `--src-dot`，值由 `data-src`
  * 上的调色板给出（见 shell.css），所以换平台只改一处。
  */
-export interface SourceMark {
+interface SourceMark {
   /** provider id，或一个本地文件用的 `'local'`。同时是 CSS 里的调色键。 */
   id: string
   /** 覆盖简称。默认走 registry，保证图标与文案同源。 */

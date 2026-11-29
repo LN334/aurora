@@ -9,18 +9,15 @@ import type { ReactNode } from 'react'
 
 interface SettingsCardProps {
   title: string
-  /** 卡片标题下的一句总述；没有就不占一行。 */
-  hint?: string
   children: ReactNode
 }
 
 /** 页内的一张卡：一个主题的若干行。 */
-export function SettingsCard({ title, hint, children }: SettingsCardProps) {
+export function SettingsCard({ title, children }: SettingsCardProps) {
   return (
     <section className="set-card">
       <header className="set-card__head">
         <h3 className="set-card__title">{title}</h3>
-        {hint ? <p className="set-card__hint">{hint}</p> : null}
       </header>
       <div className="set-card__body">{children}</div>
     </section>

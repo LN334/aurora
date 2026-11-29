@@ -268,7 +268,7 @@ export function sameShell(a: ShellRoute, b: ShellRoute): boolean {
  * 这里在栈底垫一层首页：进来仍停在原来那页（观感和以前一致），但退一步是
  * 首页，符合「能退回去」的预期。首页本身不再垫，免得连按两次才见效。
  */
-export interface ShellBoot {
+interface ShellBoot {
   stack: ShellRoute[]
   cursor: number
 }
