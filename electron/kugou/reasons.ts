@@ -28,6 +28,13 @@ interface KugouStreamFailureInput {
   url?: string | null
   /** 这次请求是否带着登录 cookie。 */
   loggedIn?: boolean
+  /**
+   * 上游没给地址，但明说这张要买或要音乐包（实测 `fail_process: ['pkg','buy']`）。
+   *
+   * 这是**知道**原因的那一类，不能和「接口没给地址」混成 unknown：后者让人
+   * 以为再点一次也许就好了，前者点一百次也不会好。
+   */
+  needsPurchase?: boolean
 }
 
 /**
@@ -48,6 +55,9 @@ export function classifyStreamFailure(input: KugouStreamFailureInput): KugouFail
   if (errcode === 20028 || /需要验证|check r failed|请先登录/.test(text)) {
     return input.loggedIn ? 'service-unavailable' : 'login-required'
   }
+  // 登录态没问题也没地址，而这是「要买/要音乐包」：说成会员限制比说「不知道」
+  // 有用。实测这六首付费曲的 body 里 `fail_process` 都是 `['pkg','buy']`。
+  if (input.needsPurchase) return 'vip-required'
   if (/登录/.test(text)) return 'login-required'
   if (/会员|vip/.test(text)) return 'vip-required'
   if (/下架|不存在|not found/.test(text)) return 'taken-down'

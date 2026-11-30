@@ -915,9 +915,18 @@ export async function kugouStreamUrl(
       errcode: failure.errcode,
       status: failure.status,
       upstreamMessage: failure.message,
-      loggedIn: true
+      loggedIn: true,
+      needsPurchase: failure.needsPurchase
     })
-    lastReason = { ok: false, reason, message: failure.message || describeFailure(reason) }
+    lastReason = {
+      ok: false,
+      reason,
+      // 上游没写文案时自己补一句：'vip-required' 的兜底只说「需要会员」，而买
+      // 专辑也算这条路，说清楚点用户才知道钱该花在哪。
+      message:
+        failure.message ||
+        (failure.needsPurchase ? '这首歌需要购买专辑或开通酷狗会员后才能播放' : describeFailure(reason))
+    }
   }
 
   return (

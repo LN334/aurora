@@ -264,52 +264,125 @@ export async function qqStreamUrl(
   const paidHint = known?.paid ?? false
   const loggedIn = state.cookie.length > 0
 
+  const attempt = (cookie: string, signedIn: boolean) =>
+    playLadder({
+      songmid,
+      mediaMid,
+      quality: requested,
+      paidHint,
+      cookie,
+      loggedIn: signedIn
+    })
+
+  const first = await attempt(state.cookie, loggedIn)
+  // 成功，或与登录无关的失败（网络 / 限流）：原样交回。
+  if (first.result.ok || !loggedIn) return first.result
+  if (!first.rejected && first.result.reason !== 'login-required') return first.result
+
+  /*
+   * 存着的 token 被本地服务拒了（401），或者它已经不算登录。这份凭证再也换不到
+   * 地址，留着只会让界面显示「已登录」，而每首歌先在登录档上失败一次 —— 清掉它，
+   * 账号区就能如实回到未登录。
+   *
+   * 再按匿名走一遍梯子：免费曲在匿名档能正常播；VIP 曲拿到 104003，按「需要登录」
+   * 而不是「原因未知」报出。只有 401 才清会话；code 1000 只触发匿名重试，免得一次
+   * 后台抖动把人登出。
+   */
+  if (first.rejected) forgetRejectedSession(activeProfileId, 'play')
+  return (await attempt('', false)).result
+}
+
+/**
+ * 走一遍音质梯子，返回最后一次的结果。
+ *
+ * `rejected` 记的是「上游明确拒绝了这个 token」（401），和「这一档没给流」是两件
+ * 事：前者是整条会话的问题，三档都试只会重复同一个拒绝，所以见到就停。
+ */
+async function playLadder(input: {
+  songmid: string
+  mediaMid: string
+  quality: QqQuality
+  paidHint: boolean
+  cookie: string
+  loggedIn: boolean
+}): Promise<{ result: QqStreamResult; rejected: boolean }> {
   let lastReason: QqFailureReason | null = null
   let lastMessage = ''
 
-  for (const tier of tierLadder(requested)) {
+  for (const tier of tierLadder(input.quality)) {
     const format = TIER_FORMATS[tier]
     let info
     try {
       info = playInfoOf(
-        await requestPlay({ songmid, quality: format.format, mediaMid, cookie: state.cookie })
+        await requestPlay({
+          songmid: input.songmid,
+          quality: format.format,
+          mediaMid: input.mediaMid,
+          cookie: input.cookie
+        })
       )
     } catch (error) {
       // A transport failure is not a tier problem, so walking further down
       // would just repeat the same failure three times.
       const reason = classifyStreamFailure({ error })
-      return { ok: false, reason, message: describeFailure(reason) }
+      return {
+        result: { ok: false, reason, message: describeFailure(reason) },
+        rejected: false
+      }
     }
 
     if (info.url) {
       return {
-        ok: true,
-        url: info.url,
-        quality: requested,
-        // The tier actually delivered, not the one asked for.
-        level: tier,
-        br: format.bitrate,
-        lossless: format.lossless,
-        trial: false
+        result: {
+          ok: true,
+          url: info.url,
+          quality: input.quality,
+          // The tier actually delivered, not the one asked for.
+          level: tier,
+          br: format.bitrate,
+          lossless: format.lossless,
+          trial: false
+        },
+        rejected: false
       }
     }
 
+    const code = info.envelopeCode ?? info.requestCode
     const reason = classifyStreamFailure({
-      code: info.envelopeCode ?? info.requestCode,
+      code,
       result: info.result,
       purl: info.purl,
-      paidHint,
-      loggedIn
+      paidHint: input.paidHint,
+      loggedIn: input.loggedIn
     })
     lastReason = reason
     lastMessage = describeFailure(reason)
+    // 401 与音质无关，降档不会变好。
+    if (code === 401) {
+      return { result: { ok: false, reason, message: lastMessage }, rejected: true }
+    }
   }
 
   return {
-    ok: false,
-    reason: lastReason ?? 'unknown',
-    message: lastMessage || describeFailure('unknown')
+    result: {
+      ok: false,
+      reason: lastReason ?? 'unknown',
+      message: lastMessage || describeFailure('unknown')
+    },
+    rejected: false
   }
+}
+
+/**
+ * 删掉一个被本地服务明确拒绝（401）的会话。
+ *
+ * 只在 401 时调用：包只有在会话表里找不到这个 token 时才回 401，说明这份凭证再也
+ * 换不到任何东西。其它失败（5xx、网络）可能是暂时的，绝不能拿它登出用户。
+ */
+function forgetRejectedSession(profileId: string, source: string): void {
+  if (!hasSession(profileId)) return
+  log('qq session rejected on ' + source + ' -> signing out')
+  clearSession(profileId)
 }
 
 // --- lyrics -------------------------------------------------------------
@@ -532,6 +605,13 @@ export async function qqLoginStatus(): Promise<QqAccount | null> {
   return await accountOf(activeProfileId)
 }
 
+/** 读带 status 的响应信封；requestAccount 用它区分 401 与其它失败。 */
+function statusOf(response: unknown): number | null {
+  if (!response || typeof response !== 'object') return null
+  const status = (response as { status?: unknown }).status
+  return typeof status === 'number' && Number.isFinite(status) ? status : null
+}
+
 async function accountOf(profileId: string): Promise<QqAccount | null> {
   const state = readState(profileId)
   if (!state.cookie) return null
@@ -545,7 +625,16 @@ async function accountOf(profileId: string): Promise<QqAccount | null> {
      * 永远发不出去，uin 也就永远补不上，自己的歌单与写接口跟着一起失效。探针只需要
      * token，所以先问，再从 profile 里的 musicid 取 uin。
      */
-    const probe = readAccountProbe(await requestAccount({ uin: known, cookie: state.cookie }))
+    const response = await requestAccount({ uin: known, cookie: state.cookie })
+    /*
+     * 401 是本地服务说「会话表里没有这个 token」，凭证已经换不到任何东西，界面不该
+     * 再显示「已登录」。5xx 与网络失败仍走下面的保留分支：一次抖动不能把人登出。
+     */
+    if (statusOf(response) === 401) {
+      forgetRejectedSession(profileId, 'account probe')
+      return null
+    }
+    const probe = readAccountProbe(response)
     if (!probe.authenticated) return null
 
     const uin = known || uinDigits(probe.uin)

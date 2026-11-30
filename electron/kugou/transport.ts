@@ -576,13 +576,25 @@ export function readUpstreamFailure(raw: unknown): {
   errcode: number | null
   status: number | null
   message: string
+  /**
+   * 拦截环节里有 `buy` 或 `pkg`：这张要买专辑/单曲，或要音乐包。
+   *
+   * 实测付费曲 `/song/url` 答 `{status:2, priv_status:0, fail_process:['pkg','buy']}`
+   * 且没有 `url`；免费曲答 `{status:1, priv_status:1, url:...}`，没有这个数组。
+   * 只有前者该被说成付费限制。
+   */
+  needsPurchase: boolean
 } {
   const root = asRecord(raw)
   const data = asRecord(root.data)
+  const blocked = root.fail_process
+  const needsPurchase =
+    Array.isArray(blocked) && blocked.some((item) => /^(buy|pkg)$/i.test(asString(item)))
   return {
     errcode: maybeNumber(root.errcode) ?? maybeNumber(root.err_code) ?? maybeNumber(data.errcode),
     status: maybeNumber(root.status) ?? maybeNumber(data.status),
-    message: asString(root.error) || asString(root.message) || asString(data.error)
+    message: asString(root.error) || asString(root.message) || asString(data.error),
+    needsPurchase
   }
 }
 

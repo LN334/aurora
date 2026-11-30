@@ -66,6 +66,15 @@ test('code 1000 is the signed-out signal, verified live', () => {
   assert.equal(classifyStreamFailure({ code: 1000, loggedIn: true }), 'login-required')
 })
 
+test('code 401 is the local service refusing a session it does not hold', () => {
+  // Verified live against the installed 0.10.4 vendor: a token left behind by an
+  // older process gets 401 on every authenticated route while the anonymous
+  // route still plays. It is authoritative, so it must read as "sign in again",
+  // not as a network or service failure.
+  assert.equal(classifyStreamFailure({ code: 401 }), 'login-required')
+  assert.equal(classifyStreamFailure({ code: 401, loggedIn: true }), 'login-required')
+})
+
 test('server-side codes 5xx are the service being unwell', () => {
   assert.equal(classifyStreamFailure({ code: 500 }), 'service-unavailable')
   assert.equal(classifyStreamFailure({ code: 503 }), 'service-unavailable')

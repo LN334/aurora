@@ -81,6 +81,14 @@ export function classifyStreamFailure(input: QqStreamFailureInput): QqFailureRea
   // Verified live: the account endpoint answers 1000 for a bogus or missing
   // cookie, which is the one code that reliably means "sign in".
   if (code === 1000) return 'login-required'
+  /*
+   * 401 is the local service refusing a session token it does not hold. It is
+   * authoritative - the package only answers it when the token is absent from
+   * its session table - so it means "sign in again", not "the service is down".
+   * Verified live: a token left in the profile by an older process gets 401 on
+   * every authenticated route while the anonymous route still plays.
+   */
+  if (code === 401) return 'login-required'
   if (code !== null && code >= 500) return 'service-unavailable'
 
   if (playable) {
