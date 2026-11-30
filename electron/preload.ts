@@ -5,7 +5,7 @@ import type { MediaCacheStats } from './media-cache'
 import type { DownloadFormat, DownloadPrefs, DownloadRequest, DownloadView } from './downloads'
 import type { UpdateInterval, UpdatePrefs, UpdateResult } from './updates'
 import type { LyricsHit, LyricsQuery } from './lyrics'
-import type { OverlayState, OverlayStatus } from './lyrics-overlay'
+import type { OverlayClock, OverlayState, OverlayStatus } from './lyrics-overlay'
 import type { MediaCommand } from './tray'
 import type { WindowVisibilityState } from './pure/scan-progress'
 import type { WallpaperEntry, WallpaperInfo } from './wallpaper'
@@ -449,6 +449,13 @@ const api = {
     command: (command: MediaCommand) =>
       ipcRenderer.invoke('overlay:command', command) as Promise<boolean>,
     push: (state: OverlayState) => ipcRenderer.invoke('overlay:push', state) as Promise<boolean>,
+    /**
+     * 高频时钟锚点：位置 + 是否在放。
+     *
+     * 桌面窗据此以本地时钟外推，行切换不再等主窗按帧更新出的 active line。
+     */
+    pushClock: (clock: OverlayClock) =>
+      ipcRenderer.invoke('overlay:clock', clock) as Promise<boolean>,
     /** The settings page resizes the strip; the overlay's own buttons do too. */
     setSize: (size: number) => ipcRenderer.invoke('overlay:setSize', size) as Promise<number>,
     /** 舞台或主窗全屏时让桌面歌词先藏起来，退出后再回来。 */
@@ -461,12 +468,20 @@ const api = {
         ipcRenderer.removeListener('overlay:size', listener)
       }
     },
-    /** Fired in the overlay window whenever the lyric line changes. */
+    /** Fired in the overlay window whenever the lyric timeline changes. */
     onState: (handler: (state: OverlayState) => void) => {
       const listener = (_event: IpcRendererEvent, state: OverlayState) => handler(state)
       ipcRenderer.on('overlay:state', listener)
       return () => {
         ipcRenderer.removeListener('overlay:state', listener)
+      }
+    },
+    /** 时钟锚点：位置与播放状态，4Hz 左右推一次。 */
+    onClock: (handler: (clock: OverlayClock) => void) => {
+      const listener = (_event: IpcRendererEvent, clock: OverlayClock) => handler(clock)
+      ipcRenderer.on('overlay:clock', listener)
+      return () => {
+        ipcRenderer.removeListener('overlay:clock', listener)
       }
     },
     /** 显示偏好（下一句/译文/对齐）被设置页改动时推给歌词窗口。 */

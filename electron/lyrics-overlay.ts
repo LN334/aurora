@@ -27,45 +27,43 @@ import {
  * overlay.
  */
 
-export interface OverlayState {
-  /** Current lyric line, or null when there is nothing to show. */
-  text: string | null
-  /**
-   * 当前行的译文，或 null。
-   *
-   * 与 `text` 同一行显示，字号小一号。分开一个字段而不是拼进 `text`：窗口只有
-   * 一条句子高，两种语言叠在一条里既挤又没法分别做渐亮。
-   */
+export interface OverlayLine {
+  /** 这一行开口的时间（秒，相对歌曲开头）。 */
+  time: number
+  text: string
   translation: string | null
-  /** The following line, rendered dimmed underneath. */
-  next: string | null
-  /** 下一行的译文，或 null。 */
-  nextTranslation: string | null
+  /** 逐字时间；空数组表示这行没有逐字，退回行级匀速。 */
+  words: { at: number; text: string }[]
+}
+
+/**
+ * 桌面歌词的整份快照：歌词时间轴 + 曲目信息。
+ *
+ * 时间轴整份推过去，而不是「当前行 + 下一行」：桌面窗据此自己做行切换，不必
+ * 等主窗那边按帧（隐藏时 250ms）更新出来的 active line。主窗只在切歌、歌词
+ * 加载这类真正变化的时候重推快照。
+ */
+export interface OverlayState {
+  /** 整份歌词；空数组表示没有同步歌词，窗口显示曲名。 */
+  lines: OverlayLine[]
   title: string
   artist: string
-  playing: boolean
-  /**
-   * When the current line starts and ends, in seconds.
-   *
-   * The strip fills the line as it is sung, which it can only do if it knows the
-   * line's own span. Both are null for unsynchronised lyrics - the strip then
-   * paints the line plainly instead of inventing a progress that means nothing.
-   */
-  at: number | null
-  to: number | null
-  /** Playback position at push time, in seconds. The strip dead-reckons from here. */
-  position: number
-  /** Track length in seconds; 0 when unknown. */
+  /** 曲长（秒）；0 表示还不知道。 */
   duration: number
-  /**
-   * 当前行的逐字时间（秒，绝对时间）。
-   *
-   * 有它时桌面歌词按「唱到第几个字」推进，而不是把整句均摊给时间——后者在长音
-   * 与快字上都错得很明显。空数组与缺省同义，退回行级匀速。
-   */
-  words: { at: number; text: string }[]
-  /** Artwork accent colour, so the sung part matches what is playing. */
+  /** 封面主色，桌面窗拿它给已唱的字上色。 */
   accent: string
+}
+
+/**
+ * 播放时钟锚点。
+ *
+ * 单独一条高频通道，只带两个数：位置与是否在放。桌面窗收到后以本地
+ * `performance.now()` 往前推，行切换因此不再受主窗位置更新节流的限制；4Hz 的
+ * 锚点足够把 seek、暂停和长时间漂移拉回来，又不用每帧跨进程。
+ */
+export interface OverlayClock {
+  position: number
+  playing: boolean
 }
 
 export interface OverlayStatus {
@@ -131,6 +129,8 @@ let hovering = false
 let hoverTimer: NodeJS.Timeout | undefined
 /** Held while the window is closed so it renders instantly when reopened. */
 let latest: OverlayState | null = null
+/** 最近一次时钟锚点。窗口打开时补发一次，重开不会停在旧位置。 */
+let latestClock: OverlayClock = { position: 0, playing: false }
 let notify: (status: OverlayStatus) => void = () => undefined
 
 /**
@@ -177,7 +177,16 @@ export function initOverlay(onStatus: (status: OverlayStatus) => void): void {
 }
 
 function notifyStatus(): void {
-  notify(status())
+  const current = status()
+  notify(current)
+  /*
+   * 桌面窗自己也要知道锁定态变了。
+   *
+   * 窗口的鼠标穿透由这里决定，但页面按锁定态换拖动区域和图标：从设置页或
+   * 托盘改了锁定，页面若不跟着变，解锁之后仍然没有拖动区域——看起来就是
+   * 「解了锁还是拖不动」。
+   */
+  if (overlay && !overlay.isDestroyed()) overlay.webContents.send('overlay:status', current)
 }
 
 function defaultBounds(): Rectangle {
@@ -258,39 +267,52 @@ function stopHoverPolling(): void {
 }
 
 /**
- * Watch the cursor while the strip is locked.
+ * 一次指针判定。
  *
- * 70ms is well under the time it takes to move a pointer onto the strip, and
- * the check itself is two rectangle tests against a cached bounds read.
+ * 锁定与解锁都要跑：锁定态用它决定控制条浮不浮出、控制条那一块接不接管；
+ * 解锁态用它决定控制条要不要收起来。上一版遇到未锁定就整段跳过，于是解锁后
+ * 控制条一直挂着——那正是用户报的「不锁定状态下控制条不会自动隐藏」。
+ */
+function pollHoverOnce(): void {
+  if (!overlay || overlay.isDestroyed()) return
+  const bounds = overlay.getBounds()
+  /*
+   * 整个判定走 pollHover：指针在字上要浮出控制条、在控制条上要接管鼠标，
+   * 两件事必须一起算。以前这里分两段写，前一段的提前 return 让后一段永不执行，
+   * 锁上之后再没有控制条，也就没有解锁键。
+   */
+  const next = pollHover({
+    locked,
+    hoverControls: hoverTakesOver(),
+    point: screen.getCursorScreenPoint(),
+    origin: { x: bounds.x, y: bounds.y },
+    windowBox: { x: 0, y: 0, width: bounds.width, height: bounds.height },
+    hitArea,
+    toolbarArea
+  })
+  pointerInToolbar = next.pointerInToolbar
+  /* 从字面挪到控制条上时 hovering 仍是 true，接管却要变。 */
+  setHovering(next.hovering)
+  applyLock()
+}
+
+/**
+ * 70ms 一次。比把指针从桌面挪到歌词上快得多，而每次只做两次矩形判定；窗口
+ * 关掉时轮询随之停止，不留空转的定时器。
  */
 function startHoverPolling(): void {
   stopHoverPolling()
-  hoverTimer = setInterval(() => {
-    if (!overlay || overlay.isDestroyed() || !locked) return
-    const bounds = overlay.getBounds()
-    /*
-     * 整个判定走 pollHover：锁定时指针在字上要浮出控制条、在控制条上要接管鼠标，
-     * 两件事必须一起算。以前这里分两段写，前一段的提前 return 让后一段永不执行，
-     * 锁上之后再没有控制条，也就没有解锁键。
-     */
-    const next = pollHover({
-      locked,
-      hoverControls: hoverTakesOver(),
-      point: screen.getCursorScreenPoint(),
-      origin: { x: bounds.x, y: bounds.y },
-      hitArea,
-      toolbarArea
-    })
-    pointerInToolbar = next.pointerInToolbar
-    /* 说明见上一段：从字面挪到控制条上时 hovering 仍是 true，接管却要变。 */
-    setHovering(next.hovering)
-    applyLock()
-  }, 70)
+  hoverTimer = setInterval(pollHoverOnce, 70)
 }
 
 function sendState(): void {
   if (!latest || !overlay || overlay.isDestroyed()) return
   overlay.webContents.send('overlay:state', latest)
+}
+
+function sendClock(): void {
+  if (!overlay || overlay.isDestroyed()) return
+  overlay.webContents.send('overlay:clock', latestClock)
 }
 
 /**
@@ -442,6 +464,7 @@ function open(): void {
   overlay.once('ready-to-show', () => {
     if (hiddenReasons.size === 0) overlay?.showInactive()
     sendState()
+    sendClock()
     sendSize(true)
     notifyHover()
   })
@@ -505,7 +528,9 @@ export function toggleOverlay(force?: boolean): OverlayStatus {
 
 export function setLocked(next: boolean): boolean {
   locked = next
-  applyLock()
+  /* 换锁定态时上一轮的「指针在控制条上」不再作数；立刻重算，别等 70ms。 */
+  pointerInToolbar = false
+  pollHoverOnce()
   notifyStatus()
   return locked
 }
@@ -516,8 +541,9 @@ export function setLocked(next: boolean): boolean {
  * 不重开窗口：轮询本来就在跑，把状态压回未悬停、再算一次穿透就够了。
  */
 export function applyOverlayHoverSetting(): void {
-  if (!hoverTakesOver()) setHovering(false)
-  applyLock()
+  /* 设置改过之后重算一次：关掉悬停就要立刻把控制条收回去。 */
+  pointerInToolbar = false
+  pollHoverOnce()
 }
 
 export function isLocked(): boolean {
@@ -575,6 +601,12 @@ export function setHitArea(rect: unknown): boolean {
 export function pushOverlayState(state: OverlayState): void {
   latest = state
   sendState()
+}
+
+/** 推一次时钟锚点。窗口没开时只记下来，打开时补发。 */
+export function pushOverlayClock(clock: OverlayClock): void {
+  latestClock = clock
+  sendClock()
 }
 
 /** Used while quitting, so the overlay does not outlive the app. */

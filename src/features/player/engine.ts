@@ -627,6 +627,19 @@ class AudioEngine {
     usePlayer.getState().setPosition(el.currentTime)
   }
 
+  /**
+   * 元素上的实时位置，不受 store 节流影响。
+   *
+   * position 是有意节流的：主窗不可见时 250ms 才写一次（HIDDEN_POSITION_MS），
+   * 拿它当桌面歌词的锚点，窗口最多会晚四分之一秒——这正是「歌词跟不上」的
+   * 主要来源之一。元素自己的 currentTime 一直是最新的，桌面歌词时钟改读这里。
+   */
+  positionNow(): number {
+    const el = this.el
+    if (el && Number.isFinite(el.currentTime)) return el.currentTime
+    return usePlayer.getState().position
+  }
+
   private startTicker(): void {
     this.tickerActive = true
     if (!this.unbindVisibility) this.unbindVisibility = onWindowVisibility(() => this.armTicker())

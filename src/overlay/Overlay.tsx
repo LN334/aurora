@@ -1,8 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Close, Lock, Next, Pause, Play, Prev, Unlock } from '../ui/icons'
 import { bridge } from '../bridge'
+import { activeLineAt } from '../features/lyrics/timeline'
 import { fitLyricSize, sungColor } from './visual'
-import type { OverlayState } from '../env'
+import type { OverlayClock, OverlayState } from '../env'
 
 /**
  * Font size belongs to the main process now (it is also a setting), so this file
@@ -11,20 +12,33 @@ import type { OverlayState } from '../env'
 const SIZE_KEY = 'aurora.desktopLyrics.size'
 const DEFAULT_SIZE = 34
 
-const IDLE: OverlayState = {
-  text: null,
-  next: null,
+const IDLE_STATE: OverlayState = {
+  lines: [],
   title: '',
   artist: '',
-  playing: false,
-  at: null,
-  to: null,
-  position: 0,
   duration: 0,
-  words: [],
-  accent: '',
-  translation: null,
-  nextTranslation: null
+  accent: ''
+}
+
+const IDLE_CLOCK: OverlayClock = { position: 0, playing: false }
+
+/**
+ * 本地时钟锚点：收到主进程那一下的位置，加上收到它的本地时刻。
+ *
+ * 桌面窗不再等主进程告诉自己「现在唱到第几行」——那样行切换会被主窗后台时
+ * 250ms 一次的位置更新拖慢。锚点一到就以本地 performance.now() 往前推，切行
+ * 在自己的帧循环里完成；4Hz 的锚点足够把 seek、暂停与漂移拉回来。
+ */
+interface ClockAnchor {
+  position: number
+  playing: boolean
+  /** performance.now() at the moment the anchor arrived. */
+  at: number
+}
+
+function positionAt(anchor: ClockAnchor, now = performance.now()): number {
+  if (!anchor.playing) return anchor.position
+  return anchor.position + (now - anchor.at) / 1000
 }
 
 /**
@@ -40,7 +54,7 @@ const IDLE: OverlayState = {
  */
 function sungFill(
   now: number,
-  words: OverlayState['words'],
+  words: { at: number; text: string }[],
   boxes: { left: number; width: number }[],
   at: number,
   to: number,
@@ -85,32 +99,37 @@ function sungFill(
  * The window is a transparent, always-on-top sheet of text. Three things carry
  * the design, and everything else is scaffolding:
  *
- *  - **the line** is one unbroken sentence. It never wraps (a phrase split over
+ *  - the line is one unbroken sentence. It never wraps (a phrase split over
  *    two lines stops being a phrase) and never shows an ellipsis (an ellipsis
  *    eats the rhyme); it shrinks to fit instead. Contrast comes from a shadow
  *    stack, not from a plate: a rectangle behind the words reads as a rendering
  *    bug on a wallpaper.
- *  - **the fill** is the same line painted again in the artwork accent and
+ *  - the fill is the same line painted again in the artwork accent and
  *    revealed as the line is sung. It is the one thing that distinguishes a
  *    lyric overlay from a subtitle, so it gets the most attention: the accent is
- *    pulled into a legible saturation/lightness band (`sungColor`), the leading
+ *    pulled into a legible saturation/lightness band (sungColor), the leading
  *    edge is feathered by a soft mask instead of a hard clip, and the line
  *    arrives with a short rise-and-focus animation so crossing a line boundary
  *    looks deliberate.
- *  - **the toolbar** appears only while the pointer is on the strip. It is the
+ *  - the toolbar appears only while the pointer is on the strip. It is the
  *    one place with a surface; at rest the words sit directly on the desktop.
  *
  * Three interaction states matter:
  *
- *  - **locked** the window ignores the mouse, so it never eats a click meant for
+ *  - locked: the window ignores the mouse, so it never eats a click meant for
  *    the app underneath. While the pointer is over the strip the window takes the
  *    mouse back only over the toolbar, which is what makes its buttons reachable
  *    without unlocking;
- *  - **hovered** the pointer is on the strip, so the toolbar fades in;
- *  - **unlocked** the window takes the mouse everywhere it covers, for dragging.
+ *  - hovered: the pointer is on the strip (locked) or anywhere inside the
+ *    window (unlocked), so the toolbar fades in;
+ *  - unlocked: the window takes the mouse everywhere it covers, for dragging.
+ *    Its toolbar is still hover-only: the window taking the mouse only means the
+ *    buttons are reachable, not that the strip should keep them on screen.
  */
 export function Overlay() {
-  const [state, setState] = useState<OverlayState>(IDLE)
+  const [snapshot, setSnapshot] = useState<OverlayState>(IDLE_STATE)
+  const [clock, setClock] = useState<OverlayClock>(IDLE_CLOCK)
+  const [lineIndex, setLineIndex] = useState(-1)
   const [locked, setLocked] = useState(true)
   const [size, setSize] = useState(DEFAULT_SIZE)
   /* 显示偏好（下一句 / 译文 / 对齐）由设置页写、主进程推过来。 */
@@ -127,8 +146,28 @@ export function Overlay() {
   const line = useRef<HTMLDivElement | null>(null)
   /* 每个词在行里的横向位置（px，相对行首）。逐字时间只给「第几个词」，像素得量。 */
   const boxes = useRef<{ left: number; width: number }[]>([])
+  /* 本地时钟的起点。每条时钟消息都重设，行内推进只读它。 */
+  const anchor = useRef<ClockAnchor>({ position: 0, playing: false, at: 0 })
 
-  useEffect(() => bridge.overlay.onState(setState), [])
+  useEffect(() => bridge.overlay.onState(setSnapshot), [])
+
+  /* 锁定态可能从设置页改：主进程推来状态，页面跟着换拖动区域与图标。 */
+  useEffect(() => bridge.overlay.onStatus((status) => setLocked(status.locked)), [])
+
+  /*
+   * 时钟锚点。
+   *
+   * setState 是为了让进度与暂停样式跟着重算；连续推进由下面的 rAF 循环读取
+   * anchor 完成，不依赖 React 每帧渲染。
+   */
+  useEffect(
+    () =>
+      bridge.overlay.onClock((next) => {
+        anchor.current = { position: next.position, playing: next.playing, at: performance.now() }
+        setClock(next)
+      }),
+    []
+  )
 
   useEffect(() => {
     void bridge.overlay.getStatus().then((status) => {
@@ -146,10 +185,10 @@ export function Overlay() {
   /*
    * The size lives in the main process, not here.
    *
-   * It used to be this window's own `localStorage`, which made it invisible to
+   * It used to be this window's own localStorage, which made it invisible to
    * the settings page - the two windows could disagree and neither could see the
    * other. The main process is now the single source, this window and the
-   * settings page both write to it, and the change comes back as `overlay:size`.
+   * settings page both write to it, and the change comes back as overlay:size.
    */
   useEffect(() => {
     const stop = bridge.overlay.onSize(setSize)
@@ -164,12 +203,24 @@ export function Overlay() {
   }, [])
 
   /*
-   * Hover is reported by the main process, not measured here.
+   * Pick the active line from the local clock.
    *
-   * A locked window ignores the mouse entirely, so the page sees no pointer
-   * events at all - it cannot tell whether the cursor is on the words. The main
-   * process polls the cursor against the box this window reports below.
+   * This used to be handed over by the main process, which could only tell us a
+   * line had changed after its own position store updated - 250ms in the
+   * background, plus a push across the process boundary. Running the lookup on
+   * the strip's own frame clock removes both delays: the line flips on the frame
+   * its timestamp is crossed.
    */
+  useEffect(() => {
+    let frame = 0
+    const step = () => {
+      const next = activeLineAt(snapshot.lines, positionAt(anchor.current))
+      setLineIndex((prev) => (prev === next ? prev : next))
+      frame = requestAnimationFrame(step)
+    }
+    step()
+    return () => cancelAnimationFrame(frame)
+  }, [snapshot.lines])
 
   /*
    * Report the stack's box whenever it changes size.
@@ -177,7 +228,7 @@ export function Overlay() {
    * The window is a strip (about 980x160) and the words are a small column inside
    * it. Telling the main process where that column is keeps the invisible margins
    * click-through even when the lyrics themselves are interactive. The toolbar is
-   * part of the box on purpose: hiding it with `display:none` would shrink the
+   * part of the box on purpose: hiding it with display:none would shrink the
    * hit area the moment the pointer moved down towards its buttons.
    */
   useEffect(() => {
@@ -196,7 +247,7 @@ export function Overlay() {
     const observer = new ResizeObserver(report)
     observer.observe(element)
     return () => observer.disconnect()
-  }, [size, state.text, state.next, state.title, state.artist, state.playing])
+  }, [size, lineIndex, snapshot, clock.playing])
 
   /*
    * 工具条自己的矩形也要报给主进程。
@@ -221,18 +272,17 @@ export function Overlay() {
     const observer = new ResizeObserver(report)
     observer.observe(element)
     return () => observer.disconnect()
-  }, [locked, size, state.text, state.next])
+  }, [locked, size, lineIndex, snapshot])
 
   /*
    * Walk the fill forward locally.
    *
-   * The line only crosses the process boundary when it changes, so the position
-   * handed over with it is a starting point, not a live value. Running the clock
-   * here keeps the strip in sync without a second IPC stream.
-   *
-   * A gradient mask is used rather than `clip-path`, and it needs a real frame
+   * A gradient mask is used rather than clip-path, and it needs a real frame
    * clock: at ten steps a second the feathered edge visibly jumps forward in
    * chunks, which reads as stutter rather than singing.
+   *
+   * 时钟锚点每 4Hz 到一次，effect 因此跟着重起 rAF；推进本身每帧读 anchor，
+   * 所以中途的锚点变化（seek、暂停）下一帧就能跟上。暂停时只画一次，不空转。
    */
   useEffect(() => {
     /*
@@ -242,8 +292,10 @@ export function Overlay() {
      * value and their masks stay locked to the same edge.
      */
     const element = line.current
-    if (!element || !state.text) return
-    const { at, to, playing, position, words } = state
+    const current = lineIndex >= 0 ? snapshot.lines[lineIndex] : undefined
+    if (!element || !current) return
+    const at = current.time
+    const to = snapshot.lines[lineIndex + 1]?.time ?? null
     /*
      * 进度写成 px，不是百分比。
      *
@@ -253,30 +305,24 @@ export function Overlay() {
     const paint = (px: number) => {
       element.style.setProperty('--progress', px <= 0 ? '-40px' : px.toFixed(2) + 'px')
     }
-    if (at === null || to === null || to <= at) {
+    if (to === null || to <= at) {
       // Unsynchronised lyrics: paint the line plainly. Faking a progress that
       // means nothing is worse than showing none.
       paint(0)
       return
     }
     const width = element.getBoundingClientRect().width
-    const fill = (now: number) => sungFill(now, words, boxes.current, at, to, width)
-    if (!playing) {
-      paint(fill(position))
-      return
-    }
-    const anchor = performance.now()
+    const words = current.words ?? []
+    const sample = () => sungFill(positionAt(anchor.current), words, boxes.current, at, to, width)
     let frame = 0
     const step = () => {
-      const now = position + (performance.now() - anchor) / 1000
-      const px = fill(now)
-      paint(px)
-      // Stop at the end of the line instead of spinning until the next push.
-      if (px < width) frame = requestAnimationFrame(step)
+      paint(sample())
+      // 暂停时停在这个位置：下一次锚点（继续播放或 seek）会重起这个 effect。
+      if (anchor.current.playing) frame = requestAnimationFrame(step)
     }
     step()
     return () => cancelAnimationFrame(frame)
-  }, [state])
+  }, [lineIndex, snapshot, clock])
 
   /*
    * 每个词在行里的横向位置。
@@ -287,7 +333,8 @@ export function Overlay() {
   useLayoutEffect(() => {
     const element = line.current
     const node = element?.querySelector('.lyric-line__base')?.firstChild
-    const words = state.words ?? []
+    const current = lineIndex >= 0 ? snapshot.lines[lineIndex] : undefined
+    const words = current?.words ?? []
     /* 先清掉上一行的框：新行量不出来时不能沿用旧边界。 */
     boxes.current = []
     if (!element || !node || node.nodeType !== Node.TEXT_NODE || words.length === 0) return
@@ -322,7 +369,7 @@ export function Overlay() {
     measure()
     // 字体是异步换上的：换完字宽会变，不重量一次边界会错半句。
     void document.fonts.ready.then(measure).catch(() => undefined)
-  }, [state.text, state.words, size, fitSize])
+  }, [lineIndex, snapshot, size, fitSize])
 
   /*
    * Shrink the line to the window.
@@ -335,16 +382,17 @@ export function Overlay() {
    */
   useLayoutEffect(() => {
     const element = line.current
-    if (!element || !state.text) {
+    const current = lineIndex >= 0 ? snapshot.lines[lineIndex] : undefined
+    if (!element || !current) {
       setFitSize(null)
       return
     }
     const measure = () => {
       // Ask for the base size first: a previous line's shrink must not be
       // inherited by this one.
-      element.style.setProperty('--line-size', `${size}px`)
+      element.style.setProperty('--line-size', size + 'px')
       /*
-       * scrollWidth, not offsetWidth. The line is `max-width: 100%`, so its box
+       * scrollWidth, not offsetWidth. The line is max-width: 100%, so its box
        * stops at the window edge and offsetWidth would report the clamped box -
        * a long line then looks like it fits and is clipped instead of shrunk.
        * scrollWidth keeps reporting the width the text actually wants.
@@ -356,7 +404,7 @@ export function Overlay() {
     measure()
     window.addEventListener('resize', measure)
     return () => window.removeEventListener('resize', measure)
-  }, [size, state.text])
+  }, [size, lineIndex, snapshot])
 
   const setLock = async (next: boolean) => {
     const applied = await bridge.overlay.setLocked(next)
@@ -364,51 +412,67 @@ export function Overlay() {
   }
 
   /*
-   * 解锁：一直显示控制条；锁定：默认收起，鼠标进到这条带时再浮出来——那颗锁
-   * 按钮在锁定态就藏在这里，不显示它就没法解锁。
+   * 控制条只在指针位于窗口上时显示，两种锁定态一致；是否显示由主进程判定
+   * （锁定时窗口本身收不到鼠标事件，页面测不了）。
+   *
+   * 上一版是「解锁就常显」，于是解锁之后控制条再也不收起来——正是用户报的
+   * 那个毛病。
    */
   useEffect(() => bridge.overlay.onHover(setHovering), [])
-  const active = !locked || hovering
+  const active = hovering
 
-  /*
+  const current = lineIndex >= 0 ? snapshot.lines[lineIndex] : undefined
+  const next = current ? snapshot.lines[lineIndex + 1] : undefined
+  const idleTitle = snapshot.title || 'Aurora 桌面歌词'
+
   /*
    * 译文与原文分开两行，和舞台、播放页用同一份数据。
    *
-   * 主进程推来的 state 已经把两种语言分好了（`translation` 与 `text`），这里
-   * 不再拆字符串：桌面歌词窗口只有一句话的位置，原文照常渐亮，译文以小一号的
-   * 字贴在下面。
+   * 主进程推来的快照已经把两种语言分好了（line.translation），这里不再拆
+   * 字符串：桌面歌词窗口只有一句话的位置，原文照常渐亮，译文以小一号的字贴在
+   * 下面。
    */
-  const idleTitle = state.title || 'Aurora 桌面歌词'
+  const stackClass = [
+    'lyric-stack',
+    locked ? 'is-locked' : 'is-unlocked',
+    active ? 'is-active' : '',
+    clock.playing ? '' : 'is-paused',
+    display.align === 'left' ? 'is-left' : ''
+  ]
+    .filter(Boolean)
+    .join(' ')
 
   return (
     <div className="lyric-layer">
       <div
         ref={stack}
-        className={`lyric-stack${locked ? ' is-locked' : ' is-unlocked'}${active ? ' is-active' : ''}${
-          state.playing ? '' : ' is-paused'
-        }${display.align === 'left' ? ' is-left' : ''}`}
+        className={stackClass}
         style={{
-          ['--size' as string]: `${size}px`,
-          ['--accent' as string]: state.accent || '#7d8899',
-          ['--fill' as string]: sungColor(state.accent)
+          ['--size' as string]: size + 'px',
+          ['--accent' as string]: snapshot.accent || '#7d8899',
+          ['--fill' as string]: sungColor(snapshot.accent)
         }}
       >
         <div className="lyric-words">
           {/* Re-keyed per line: the arrival animation is a remount, not a class toggle. */}
-          <div className="lyric-current" key={state.text ?? `idle:${idleTitle}`}>
-            {state.text ? (
+          <div className="lyric-current" key={current ? lineIndex + ':' + current.text : 'idle:' + idleTitle}>
+            {current ? (
               <>
-                <div className="lyric-line" ref={line} style={{ ['--line-size' as string]: `${fitSize ?? size}px` }}>
-                  <span className="lyric-line__base">{state.text}</span>
+                <div
+                  className="lyric-line"
+                  ref={line}
+                  style={{ ['--line-size' as string]: (fitSize ?? size) + 'px' }}
+                >
+                  <span className="lyric-line__base">{current.text}</span>
                   <span className="lyric-line__fill" aria-hidden="true">
-                    {state.text}
+                    {current.text}
                   </span>
                   <span className="lyric-line__lead" aria-hidden="true">
-                    {state.text}
+                    {current.text}
                   </span>
                 </div>
-                {display.showTranslation && state.translation ? (
-                  <div className="lyric-line__sub">{state.translation}</div>
+                {display.showTranslation && current.translation ? (
+                  <div className="lyric-line__sub">{current.translation}</div>
                 ) : null}
               </>
             ) : (
@@ -416,16 +480,14 @@ export function Overlay() {
               // meaningful for instrumentals and untagged files.
               <div className="lyric-idle">
                 <span className="lyric-idle__note" aria-hidden="true">
-                  {state.playing ? '♪' : '❙❙'}
+                  {clock.playing ? '♪' : '❙❙'}
                 </span>
                 <span className="lyric-idle__title">{idleTitle}</span>
-                {state.artist ? <span className="lyric-idle__artist">{state.artist}</span> : null}
+                {snapshot.artist ? <span className="lyric-idle__artist">{snapshot.artist}</span> : null}
               </div>
             )}
           </div>
-          {display.showNext && state.text && state.next ? (
-            <div className="lyric-next">{state.next}</div>
-          ) : null}
+          {display.showNext && current && next?.text ? <div className="lyric-next">{next.text}</div> : null}
         </div>
 
         <div className="lyric-toolbar" ref={toolbar}>
@@ -441,10 +503,10 @@ export function Overlay() {
             <button
               className="lyric-tool lyric-tool--key"
               onClick={() => void bridge.overlay.command('toggle')}
-              title={state.playing ? '暂停' : '播放'}
-              aria-label={state.playing ? '暂停' : '播放'}
+              title={clock.playing ? '暂停' : '播放'}
+              aria-label={clock.playing ? '暂停' : '播放'}
             >
-              {state.playing ? <Pause size={17} strokeWidth={1.9} /> : <Play size={17} strokeWidth={1.9} />}
+              {clock.playing ? <Pause size={17} strokeWidth={1.9} /> : <Play size={17} strokeWidth={1.9} />}
             </button>
             <button
               className="lyric-tool"
@@ -458,7 +520,7 @@ export function Overlay() {
 
           <span className="lyric-toolbar__tools">
             <button
-              className={`lyric-tool lyric-tool--sm${locked ? ' is-on' : ''}`}
+              className={'lyric-tool lyric-tool--sm' + (locked ? ' is-on' : '')}
               onClick={() => void setLock(!locked)}
               title={locked ? '解锁位置（解锁后能拖动）' : '锁定位置（锁定后鼠标穿透）'}
               aria-label={locked ? '解锁位置' : '锁定位置'}

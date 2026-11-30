@@ -1,17 +1,21 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { pointInBox, pollHover, shouldShowControls, shouldTakeOver } from '../electron/pure/overlay-hit.ts'
+import { pointInBox, pollHover, shouldTakeOver } from '../electron/pure/overlay-hit.ts'
 
 /*
- * 桌面歌词的三条规则，用测试钉住：
+ * 桌面歌词的四条规则，用测试钉住：
  *  - 锁定时歌词文字也要穿透（鼠标落到桌面）；
  *  - 锁定时只有控制条那一块接管；
- *  - 控制条浮出来不改变穿透。
+ *  - 控制条浮出来不改变穿透；
+ *  - 控制条在两种锁定态下都跟着指针进出——解锁不再常驻。
  */
 
-const toolbar = { x: 400, y: 100, width: 200, height: 40 }
-const words = { x: 200, y: 20, width: 600, height: 60 }
 const origin = { x: 100, y: 50 }
+const windowBox = { x: 0, y: 0, width: 980, height: 160 }
+const words = { x: 200, y: 20, width: 600, height: 60 }
+const toolbar = { x: 400, y: 100, width: 200, height: 40 }
+/* 窗口左上角外面一点（屏幕上）。 */
+const outside = { x: 60, y: 20 }
 
 test('落在控制条里算命中', () => {
   assert.equal(pointInBox({ x: 600, y: 170 }, origin, toolbar), true)
@@ -41,24 +45,13 @@ test('锁定 + 关掉悬停开关：一律穿透', () => {
   assert.equal(shouldTakeOver({ locked: true, hoverControls: false, pointerInToolbar: true }), false)
 })
 
-test('解锁时常显控制条，锁定后只在悬停时显示', () => {
-  assert.equal(shouldShowControls({ locked: false, hovering: false }), true)
-  assert.equal(shouldShowControls({ locked: true, hovering: false }), false)
-  assert.equal(shouldShowControls({ locked: true, hovering: true }), true)
-})
-
-test('歌词区命中不影响接管判定（它只用来决定控制条显不显示）', () => {
-  const onWords = pointInBox({ x: 500, y: 90 }, origin, words)
-  assert.equal(onWords, true)
-  assert.equal(shouldTakeOver({ locked: true, hoverControls: true, pointerInToolbar: false }), false)
-})
-
 /*
  * 轮询接线。
  *
- * 上一版主进程里 `if (locked || !hoverTakesOver()) return` 让整段判定变成死代码：
- * 锁上之后指针位置根本不读，控制条永不出现，用户也就点不到那颗解锁键。纯函数
- * 的旧测试测不到这一层，所以判定本身有了入口 pollHover。
+ * 上一版主进程里 `if (!locked) return` 让整段判定在解锁后停摆，页面又把
+ * `active` 写成 `!locked || hovering`，于是解锁之后控制条永远挂着——正是用户
+ * 报的那个毛病。判定本身必须有入口，测试直接问「解锁、指针在窗口里，控制条该
+ * 不该出来」，以及「移出窗口，该不该收」。
  */
 
 test('锁定 + 指针在歌词上：控制条浮出来，但仍然穿透', () => {
@@ -67,6 +60,7 @@ test('锁定 + 指针在歌词上：控制条浮出来，但仍然穿透', () =>
     hoverControls: true,
     point: { x: 500, y: 90 },
     origin,
+    windowBox,
     hitArea: words,
     toolbarArea: toolbar
   })
@@ -81,6 +75,7 @@ test('锁定 + 指针在控制条上：控制条在，且这一块接管鼠标',
     hoverControls: true,
     point: { x: 600, y: 170 },
     origin,
+    windowBox,
     hitArea: words,
     toolbarArea: toolbar
   })
@@ -93,20 +88,61 @@ test('锁定 + 关掉悬停接管：既不显示控制条也不接管', () => {
     hoverControls: false,
     point: { x: 600, y: 170 },
     origin,
+    windowBox,
     hitArea: words,
     toolbarArea: toolbar
   })
   assert.deepEqual(result, { hovering: false, pointerInToolbar: false, takeOver: false })
 })
 
-test('解锁时轮询不改变任何判定：整窗接管', () => {
+test('锁定 + 指针离开窗口：控制条收起', () => {
+  const result = pollHover({
+    locked: true,
+    hoverControls: true,
+    point: outside,
+    origin,
+    windowBox,
+    hitArea: words,
+    toolbarArea: toolbar
+  })
+  assert.deepEqual(result, { hovering: false, pointerInToolbar: false, takeOver: false })
+})
+
+test('解锁 + 指针在窗口里：控制条浮出来，整窗接管', () => {
   const result = pollHover({
     locked: false,
     hoverControls: true,
     point: { x: 600, y: 170 },
     origin,
+    windowBox,
+    hitArea: words,
+    toolbarArea: toolbar
+  })
+  assert.deepEqual(result, { hovering: true, pointerInToolbar: false, takeOver: true })
+})
+
+test('解锁 + 指针移出窗口：控制条收起（用户报的那条）', () => {
+  const result = pollHover({
+    locked: false,
+    hoverControls: true,
+    point: outside,
+    origin,
+    windowBox,
+    hitArea: words,
+    toolbarArea: toolbar
+  })
+  assert.deepEqual(result, { hovering: false, pointerInToolbar: false, takeOver: true })
+})
+
+test('解锁不理会悬停开关：窗口本身始终接管', () => {
+  const result = pollHover({
+    locked: false,
+    hoverControls: false,
+    point: { x: 600, y: 170 },
+    origin,
+    windowBox,
     hitArea: null,
     toolbarArea: null
   })
-  assert.deepEqual(result, { hovering: false, pointerInToolbar: false, takeOver: true })
+  assert.deepEqual(result, { hovering: true, pointerInToolbar: false, takeOver: true })
 })

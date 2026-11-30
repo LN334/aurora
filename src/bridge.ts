@@ -389,6 +389,7 @@ const webFallback: AuroraApi = {
     close: async () => previewOverlayStatus(),
     command: async () => true,
     push: async () => true,
+    pushClock: async () => true,
     setSize: async (size) => {
       previewSettings = {
         ...previewSettings,
@@ -401,46 +402,48 @@ const webFallback: AuroraApi = {
     setSuppressed: async () => previewOverlayStatus(),
     onState: (handler) => {
       /*
-       * 预览里没有播放器，也就没有真的时间轴。给一句「正在唱到一半」的假
-       * 状态，是为了让 fill 那条走色在浏览器里也能被看见 —— 这正是桌面窗
+       * 预览里没有播放器，也就没有真的时间轴。给一行「正在唱到一半」的假
+       * 快照，是为了让 fill 那条走色在浏览器里也能被看见 —— 这正是桌面窗
        * 唯一截不到图、只能靠预览验的部分。
        */
       handler({
-        text: '我把名字写在起雾的玻璃上',
-        next: '写完就擦掉 像没发生过一样',
+        lines: [
+          {
+            time: 12,
+            text: '我把名字写在起雾的玻璃上',
+            translation: null,
+            /*
+             * 预览的假逐字：前几个字快、中间「雾」是个长音，最后几个字又收回来。
+             * 浏览器里因此能看见填充边界一停一顿 —— 行级匀速永远做不出这个。
+             */
+            words: [
+              { at: 12, text: '我' },
+              { at: 12.25, text: '把' },
+              { at: 12.5, text: '名' },
+              { at: 12.75, text: '字' },
+              { at: 13, text: '写' },
+              { at: 13.3, text: '在' },
+              { at: 13.6, text: '起' },
+              { at: 16.6, text: '雾' },
+              { at: 17, text: '的' },
+              { at: 17.4, text: '玻' },
+              { at: 17.8, text: '璃' },
+              { at: 18.2, text: '上' }
+            ]
+          },
+          { time: 30, text: '写完就擦掉 像没发生过一样', translation: null, words: [] }
+        ],
         title: '站台',
         artist: '陈默',
-        playing: true,
-        at: 12,
-        // 拉长这一行，好让预览里的填充边界停在句子中间而不是秒满。
-        to: 30,
-        // 行首起步：预览页加载几秒后填充才走出一小段，边界才看得见。
-        position: 12,
         duration: 214,
-        /*
-         * 预览的假逐字：前几个字快、中间「雾」是个长音，最后几个字又收回来。
-         * 浏览器里因此能看见填充边界一停一顿 —— 行级匀速永远做不出这个。
-         */
-        words: [
-          { at: 12, text: '我' },
-          { at: 12.25, text: '把' },
-          { at: 12.5, text: '名' },
-          { at: 12.75, text: '字' },
-          { at: 13, text: '写' },
-          { at: 13.3, text: '在' },
-          { at: 13.6, text: '起' },
-          { at: 16.6, text: '雾' },
-          { at: 17, text: '的' },
-          { at: 17.4, text: '玻' },
-          { at: 17.8, text: '璃' },
-          { at: 18.2, text: '上' }
-        ],
         // 预览没有封面取色，用 tokens.css 里那支默认 accent。
-        accent: '#7d8899',
-        // 预览这一句没有译文；真机上译文随状态一起从主进程推来。
-        translation: null,
-        nextTranslation: null
+        accent: '#7d8899'
       })
+      return () => undefined
+    },
+    onClock: (handler) => {
+      // 预览没有主进程推时钟：给一个行首锚点，让填充从「我」开始走。
+      handler({ position: 12, playing: true })
       return () => undefined
     },
     onStatus: () => () => undefined,

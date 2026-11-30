@@ -355,32 +355,40 @@ export interface LyricsHit {
   setOnlineEnabled(enabled: boolean): Promise<boolean>
 }
 
+export interface OverlayLine {
+  /** 这一行开口的时间（秒，相对歌曲开头）。 */
+  time: number
+  text: string
+  translation: string | null
+  /** 逐字时间；空数组表示这行没有逐字，退回行级匀速。 */
+  words: { at: number; text: string }[]
+}
+
+/**
+ * 桌面歌词的整份快照：歌词时间轴 + 曲目信息。
+ *
+ * 时间轴整份推过去，桌面窗自己切行；主窗只在切歌、歌词加载时重推。
+ */
 export interface OverlayState {
-  text: string | null
-  next: string | null
+  /** 整份歌词；空数组表示没有同步歌词，窗口显示曲名。 */
+  lines: OverlayLine[]
   title: string
   artist: string
-  playing: boolean
-  /**
-   * 当前行的起止时间（秒）。
-   *
-   * 桌面歌词要按「这一句唱到哪儿了」着色，所以时间轴得跟着歌词一起过来。
-   * 没有同步歌词时两者都是 null，那一行就整句白着，不做假扫描。
-   */
-  at: number | null
-  to: number | null
-  /** 推送瞬间的播放位置（秒）。桌面窗据此本地走时，不必每帧跨进程问。 */
-  position: number
   /** 曲长（秒）；0 表示还不知道。 */
   duration: number
-  /** 当前行的逐字时间（秒）。空数组表示这行没有逐字，退回行级匀速。 */
-  words: { at: number; text: string }[]
-  /** 当前封面的主色，用来给已唱部分上色；取不到时为空串。 */
+  /** 封面主色，用来给已唱部分上色；取不到时为空串。 */
   accent: string
-  /** 当前行的译文；没有译文时是 null，界面不占位。 */
-  translation: string | null
-  /** 下一行的译文；没有时是 null。 */
-  nextTranslation: string | null
+}
+
+/**
+ * 播放时钟锚点：位置 + 是否在放。
+ *
+ * 桌面窗收到后以本地 `performance.now()` 往前推，行切换因此不受主窗位置更新
+ * 节流的影响；4Hz 的锚点足以拉回 seek、暂停与长时间漂移。
+ */
+export interface OverlayClock {
+  position: number
+  playing: boolean
 }
 
 export interface OverlayStatus {
@@ -433,6 +441,9 @@ export interface OverlayStatus {
   command(command: MediaCommand): Promise<boolean>
   push(state: OverlayState): Promise<boolean>
   onState(handler: (state: OverlayState) => void): () => void
+  /** 高频时钟锚点；桌面窗据此本地走时。 */
+  pushClock(clock: OverlayClock): Promise<boolean>
+  onClock(handler: (clock: OverlayClock) => void): () => void
   onStatus(handler: (status: OverlayStatus) => void): () => void
   /** The overlay lives in its own window; the settings page drives it from here. */
   setSize(size: number): Promise<number>

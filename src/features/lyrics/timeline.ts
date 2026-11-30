@@ -58,7 +58,7 @@ export function sweepingWord(
  * Index of the line that should be highlighted at `position`, or -1 before the
  * first line begins. Binary search: lyric lookups run on every animation frame.
  */
-export function activeLineAt(lines: readonly LyricLine[], position: number): number {
+export function activeLineAt(lines: readonly Pick<LyricLine, 'time'>[], position: number): number {
   if (lines.length === 0) return -1
   let low = 0
   let high = lines.length - 1

@@ -1,6 +1,7 @@
 import { ipcMain } from 'electron'
 import type { MediaCommand } from '../tray'
 import {
+  pushOverlayClock,
   pushOverlayState,
   setHitArea as setOverlayHitArea,
   setToolbarArea as setOverlayToolbarArea,
@@ -9,6 +10,8 @@ import {
   setOverlaySuppressed,
   status as overlayStatus,
   toggleOverlay,
+  type OverlayClock,
+  type OverlayLine,
   type OverlayState
 } from '../lyrics-overlay'
 
@@ -19,8 +22,40 @@ function seconds(value: unknown): number {
   return typeof value === 'number' && Number.isFinite(value) ? Math.max(0, value) : 0
 }
 
-function optionalSeconds(value: unknown): number | null {
-  return typeof value === 'number' && Number.isFinite(value) ? Math.max(0, value) : null
+function text(value: unknown, limit: number): string {
+  return typeof value === 'string' ? value.slice(0, limit) : ''
+}
+
+/**
+ * 重建整份歌词时间轴。
+ *
+ * 这是渲染进程跨信任边界送来的数据，不能原样使用：行数、单行长度、逐字段数
+ * 各有上限，畸形项直接丢掉。上限按人类歌词取（一首歌通常一百多行），但仍给
+ * 到 2000 行，免得长录音把窗口撑住。
+ */
+function overlayLines(value: unknown): OverlayLine[] {
+  if (!Array.isArray(value)) return []
+  const lines: OverlayLine[] = []
+  for (const item of value.slice(0, 2000)) {
+    if (!item || typeof item !== 'object') continue
+    const line = item as Partial<OverlayLine>
+    if (typeof line.text !== 'string') continue
+    lines.push({
+      time: seconds(line.time),
+      text: line.text.slice(0, 400),
+      translation: typeof line.translation === 'string' ? line.translation.slice(0, 400) : null,
+      words: Array.isArray(line.words)
+        ? line.words
+            .filter(
+              (word): word is { at: number; text: string } =>
+                Boolean(word) && typeof word.at === 'number' && typeof word.text === 'string'
+            )
+            .slice(0, 400)
+            .map((word) => ({ at: Math.max(0, seconds(word.at)), text: word.text.slice(0, 64) }))
+        : []
+    })
+  }
+  return lines
 }
 
 /**
@@ -70,32 +105,28 @@ export function registerOverlayIpc(sendCommand: (command: MediaCommand) => void)
     if (!state || typeof state !== 'object') return false
     const candidate = state as Partial<OverlayState>
     pushOverlayState({
-      text: typeof candidate.text === 'string' ? candidate.text : null,
-      next: typeof candidate.next === 'string' ? candidate.next : null,
-      title: typeof candidate.title === 'string' ? candidate.title : '',
-      artist: typeof candidate.artist === 'string' ? candidate.artist : '',
-      playing: Boolean(candidate.playing),
-      at: optionalSeconds(candidate.at),
-      to: optionalSeconds(candidate.to),
-      position: seconds(candidate.position),
+      // 整份时间轴，桌面窗自己走时钟、自己切行；这里只负责把数据洗干净。
+      lines: overlayLines(candidate.lines),
+      title: text(candidate.title, 200),
+      artist: text(candidate.artist, 200),
       duration: seconds(candidate.duration),
-      // 逐字时间来自渲染进程，同样重建一遍。上限 400 段：最长的歌词行也到不了，
-      // 但这条 IPC 是信任边界，不能让一个畸形数组把桌面窗撑住。
-      words: Array.isArray(candidate.words)
-        ? candidate.words
-            .filter(
-              (word): word is { at: number; text: string } =>
-                Boolean(word) && typeof word.at === 'number' && typeof word.text === 'string'
-            )
-            .slice(0, 400)
-            .map((word) => ({ at: Math.max(0, seconds(word.at)), text: word.text.slice(0, 64) }))
-        : [],
-      // 译文也重建一遍：桌面窗直接把它画出来，不能让它决定字号或标记。
-      translation:
-        typeof candidate.translation === 'string' ? candidate.translation.slice(0, 400) : null,
-      nextTranslation:
-        typeof candidate.nextTranslation === 'string' ? candidate.nextTranslation.slice(0, 400) : null,
-      accent: typeof candidate.accent === 'string' ? candidate.accent : ''
+      accent: text(candidate.accent, 32)
+    })
+    return true
+  })
+
+  /*
+   * 高频通道：只有位置与是否在放。
+   *
+   * 和整份快照分开，是为了让 4Hz 的锚点不必每次重发整份歌词；桌面窗收到后
+   * 用本地时钟外推，行切换在窗口自己的帧循环里完成。
+   */
+  ipcMain.handle('overlay:clock', (_event, clock: unknown) => {
+    if (!clock || typeof clock !== 'object') return false
+    const candidate = clock as Partial<OverlayClock>
+    pushOverlayClock({
+      position: seconds(candidate.position),
+      playing: Boolean(candidate.playing)
     })
     return true
   })
