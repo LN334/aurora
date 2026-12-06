@@ -480,6 +480,7 @@ const HOTKEYS: { name: string; keys: string[] }[] = [
   { name: "喜欢当前这首歌", keys: ["L"] },
   { name: "静音 / 取消静音", keys: ["M"] },
   { name: "选中搜索结果并播放", keys: ["回车"] },
+  { name: "在搜索结果之间移动", keys: ["↑", "↓"] },
   { name: "收起搜索", keys: ["Esc"] },
 ];
 
@@ -502,7 +503,9 @@ function Hotkeys() {
             </div>
           ))}
         </div>
-        <div className="panel-desc">输入框聚焦时不触发上述快捷键。</div>
+        <div className="panel-desc">
+          输入框聚焦时不触发播放快捷键；搜索面板打开时，↑ ↓ 用于在结果之间移动。
+        </div>
       </section>
     </>
   );

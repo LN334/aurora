@@ -9,7 +9,10 @@ import type {
   ProviderQrSession,
 } from "../bridge/env";
 
-/** 四家在线平台。本机不走登录，所以不在这一页。 */
+/**
+ * 有账号体系的四家在线平台。本机不走登录，B 站只做搜索与播放、不需要登录，
+ * 所以这两家都不在这一页。
+ */
 const PLATFORMS: { id: ProviderId; label: string; accent: string }[] = [
   { id: "netease", label: "网易云", accent: "#e8493c" },
   { id: "qq", label: "QQ音乐", accent: "#31c27c" },

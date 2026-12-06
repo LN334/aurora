@@ -64,6 +64,7 @@ export function Topbar() {
       const rows = popRef.current?.querySelectorAll<HTMLButtonElement>(".sp-row");
       if (!rows || rows.length === 0) return;
       e.preventDefault();
+      e.stopPropagation();
       const list = Array.from(rows);
       const at = list.indexOf(document.activeElement as HTMLButtonElement);
       const next = step(at, e.key === "ArrowDown" ? 1 : -1, list.length);

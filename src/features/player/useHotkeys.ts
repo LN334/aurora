@@ -10,6 +10,12 @@ function typing(target: EventTarget | null): boolean {
   return tag === "INPUT" || tag === "TEXTAREA" || el.isContentEditable;
 }
 
+/** 搜索面板有自己的按键（↑ ↓ 选行），面板内的按键不让全局快捷键抢。 */
+function inSearch(target: EventTarget | null): boolean {
+  const el = target as HTMLElement | null;
+  return !!el?.closest?.(".search-wrap");
+}
+
 const clamp = (n: number) => Math.min(1, Math.max(0, n));
 
 /**
@@ -19,7 +25,7 @@ const clamp = (n: number) => Math.min(1, Math.max(0, n));
 export function useHotkeys(): void {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (typing(e.target) || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (typing(e.target) || inSearch(e.target) || e.metaKey || e.ctrlKey || e.altKey) return;
       const p = usePlayer.getState();
       const settings = useSettings.getState();
 
