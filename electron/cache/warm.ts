@@ -2,6 +2,7 @@ import { net } from "electron";
 import { Readable } from "node:stream";
 import { mediaCache } from "./index";
 import { mediaUrlFor } from "../media/protocol";
+import { upstreamHeaders } from "../pure/remote-headers";
 
 /** 同一首正在下载时不要重复起第二次请求。 */
 const inFlight = new Set<string>();
@@ -28,7 +29,10 @@ export function warmCache(key: string, url: string): void {
   inFlight.add(key);
   void (async () => {
     try {
-      const res = await net.fetch(url);
+      /* 旁路下载走的是主进程自己的请求，不经过 aurora-remote，
+         所以要按 target 自己补上游头：B 站缺 Referer 会直接 403。 */
+      const headers = upstreamHeaders(new URL(url));
+      const res = await net.fetch(url, { headers });
       if (!res.ok || !res.body) return;
       const body = Readable.fromWeb(res.body as never);
       await mediaCache().store(key, body);

@@ -1,5 +1,6 @@
 import { bilibiliSearch, bilibiliStreamUrl } from "../bilibili/client";
 import type { BilibiliQuality, BilibiliVideo } from "../bilibili/types";
+import { cacheKey, cachedUrl, warmCache } from "../cache/warm";
 import { loadSettings } from "../settings";
 import { trackId, type Provider, type Stream, type Track } from "./types";
 
@@ -61,8 +62,14 @@ export const bilibiliProvider: Provider = {
   },
 
   async stream(nativeId): Promise<Stream> {
+    /* 落过盘的先播本地：地址带时效签名，缓存过的就不必再问一次。 */
+    const key = cacheKey("bilibili", nativeId);
+    const hit = await cachedUrl(key);
+    if (hit) return { url: hit, bitrate: 0, level: "缓存", trial: false, expiresAt: null };
+
     const result = await bilibiliStreamUrl(Number(nativeId), bilibiliQuality());
     if (!result.ok) throw new Error(result.message ?? "B 站取流失败");
+    warmCache(key, result.stream.url);
     return {
       url: result.stream.url,
       bitrate: result.stream.br,
