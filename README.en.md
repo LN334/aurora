@@ -32,7 +32,7 @@ On first launch a platform selection page appears. Platforms left unticked do no
 
 ## Features
 
-**Search.** Enabled platforms are queried in parallel and results are interleaved. Songs, artists and albums are separate categories; entries within a category are deduplicated by title and lead artist, and the same track across platforms collapses into one row.
+**Search.** Enabled platforms are queried in parallel and results are interleaved. Songs, artists and albums are separate categories; entries within a category are deduplicated by title and lead artist, and the same track across platforms collapses into one row. The search box keeps the last twelve queries; ↑ ↓ move between results, Enter opens the first item of the active category, and "View all results" opens a dedicated results page.
 
 **Playback.** The queue can be inspected and jumped through. Playback modes are sequential, repeat-all, repeat-one and shuffle; speed and volume are adjustable. Audio quality has four levels (standard, higher, very high, lossless); a platform that lacks the level degrades automatically and the playbar reports the level actually obtained.
 
@@ -65,8 +65,9 @@ On first launch a platform selection page appears. Platforms left unticked do no
 | QQ Music | Available; playback requires QR login |
 | Kugou Music | Available; playback requires QR login |
 | Qishui Music | Available; playback requires QR login |
+| Bilibili | Available; search and playback, no login needed |
 
-All four online integrations are unofficial and unlicensed: NetEase through [NeteaseCloudMusicApiEnhanced](https://github.com/neteasecloudmusicapienhanced/api-enhanced), QQ Music through [@yakult-green-tea/qq-music-api](https://www.npmjs.com/package/@yakult-green-tea/qq-music-api) (run as a local service in the main process), and Kugou and Qishui through their web and client endpoints.
+All five online integrations are unofficial and unlicensed: NetEase through [NeteaseCloudMusicApiEnhanced](https://github.com/neteasecloudmusicapienhanced/api-enhanced), QQ Music through [@yakult-green-tea/qq-music-api](https://www.npmjs.com/package/@yakult-green-tea/qq-music-api) (run as a local service in the main process), and Kugou, Qishui and Bilibili through their web and client endpoints.
 
 Official platform APIs are not offered to individual desktop applications, which leaves the approach above. Three consequences follow: personal study and use only (such endpoints constitute unauthorized access and breach platform terms); the endpoints may stop working at any time; accounts may be subject to risk control.
 
@@ -75,7 +76,7 @@ Official platform APIs are not offered to individual desktop applications, which
 No data is uploaded by default. Network use is limited to the following:
 
 - **Credentials**: encrypted at rest on the local machine and never written to logs.
-- **Audio**: local files are read directly; online audio is streamed through a local proxy and not written to disk.
+- **Audio**: local files are read directly; online audio is streamed through a local proxy, and played audio is cached on the local machine by default (the limit is configurable, can be set to no caching, and the cache can be cleared).
 - **Lyrics**: requested from the platform along with track metadata and cached in memory.
 - **Update check**: reads public GitHub Releases metadata.
 
@@ -83,7 +84,8 @@ Search and streaming themselves still contact platform servers; the list above d
 
 ## Limitations
 
-- The four online integrations are third-party implementations and may break without notice.
+- The five online integrations are third-party implementations and may break without notice.
+- Bilibili offers search and audio playback only, with no lyrics, playlists or artist pages.
 - The installer is not code-signed.
 - The interface is Chinese only.
 - Translated lyrics depend on platform data; some tracks provide the original text only.
