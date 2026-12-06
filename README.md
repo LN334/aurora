@@ -1,0 +1,131 @@
+# Aurora · 极光
+
+<p align="center"><img src="build/icon.png" width="104" height="104" alt="Aurora"></p>
+
+<p align="center">Windows 桌面音乐播放器。四个在线平台的账号与本地文件夹，合成一份曲库。</p>
+
+<p align="center">
+  <a href="https://github.com/LN334/aurora/releases/latest"><img alt="版本" src="https://img.shields.io/github/v/release/LN334/aurora?label=%E7%89%88%E6%9C%AC&color=36aef3"></a>
+  <img alt="平台" src="https://img.shields.io/badge/%E5%B9%B3%E5%8F%B0-Windows%2010%20%2F%2011-2ad9c8">
+  <a href="LICENSE"><img alt="许可" src="https://img.shields.io/github/license/LN334/aurora?label=%E8%AE%B8%E5%8F%AF&color=8f5cf0"></a>
+  <a href="https://github.com/LN334/aurora/releases"><img alt="下载" src="https://img.shields.io/github/downloads/LN334/aurora/total?label=%E4%B8%8B%E8%BD%BD&color=d9524e"></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/LN334/aurora/releases/latest">下载</a> ·
+  <a href="https://github.com/LN334/aurora/issues">反馈</a>
+</p>
+
+---
+
+## 项目简介
+
+Aurora（极光）是面向 Windows 的桌面音乐播放器，以多平台统一曲库为核心。来源为网易云音乐、QQ 音乐、酷狗音乐、汽水音乐与本机文件夹。同一曲目在多个平台存在时只占一行，行内色点标出来源平台，播放时按设置的平台优先级依次尝试取流。
+
+界面采用单窗口三分区：侧栏、内容区与播放条。播放条顶部为常驻进度线；播放页与桌面歌词共用同一份逐行歌词。设置分为外观、播放、音源、快捷键、关于五栏。
+
+当前版本 0.11.0。0.11 为界面与播放层的重写版本，与 0.10.x 不共用代码。
+
+## 安装
+
+在 Releases 页下载 `Aurora-x.y.z-Setup.exe`，安装到当前用户目录，无需管理员权限。
+
+安装包未做代码签名，Windows SmartScreen 会拦截一次：选择「更多信息」，再选择「仍要运行」。
+
+系统要求 Windows 10 / 11，64 位。
+
+首次启动进入平台选择页。未勾选的平台不参与搜索、榜单与取流，之后可在「设置 → 音源」修改。
+
+## 功能
+
+**搜索。** 已启用的在线平台并行检索，结果交错合并。歌曲、歌手、专辑分三类；同类结果按曲名与首位歌手去重，多平台同曲合并为一行。
+
+**播放。** 队列可查看与跳转。支持顺序、列表循环、单曲循环、随机四种模式，可调倍速与音量。音质分标准、较高、极高、无损四档；平台缺少该档位时自动降级，播放条显示实际取到的档位。
+
+**榜单。** 各平台榜单按原样呈现。Aurora 综合榜把同一曲目在多家榜单中的名次折算为积分，按设置的平台优先级加权排序，覆盖热歌、新歌、飙升、说唱、电音、国风、ACG、综艺、古典、外语十类。
+
+**漫游。** 以平台私人电台为源持续取歌，不显示总数，不分页。未登录时退化为按热度推荐。
+
+**歌词。** 播放页显示逐行歌词，当前行按行内时间扫光，点击任意行跳转到对应时间点。桌面歌词为独立透明置顶窗口：锁定后鼠标穿透，指针移入时浮出控制条；窗口位置在关闭后保留，主窗口进入全屏时自动隐藏。
+
+**均衡器。** 十段均衡，范围 ±12 dB，内置五组预设，另有一路实时频谱。启用后作用于全部在线与本机音频。
+
+**背景。** 支持本地图片、视频，以及 Steam 版 Wallpaper Engine 已订阅的场景包；遮罩浓度与模糊半径可调。
+
+**本机库。** 添加文件夹后递归扫描音频文件，读取标签与内嵌封面，按目录分组。
+
+**更新。** 通过 GitHub Releases 检查新版本，下载完成后重启安装。
+
+## 边界
+
+- 不提供曲库。Aurora 是各平台的客户端，不存储也不分发音频。
+- 不绕过付费与地区限制。可播放范围取决于账号本身的权限，界面注明具体原因。
+- 不上传数据。曲库、歌单、历史与统计均保存在本机，无遥测，无崩溃上报。
+
+## 平台
+
+| 来源 | 状态 |
+| --- | --- |
+| 本机文件夹 | 可用 |
+| 网易云音乐 | 可用；未登录可搜索并播放部分曲目 |
+| QQ 音乐 | 可用；播放需扫码登录 |
+| 酷狗音乐 | 可用；播放需扫码登录 |
+| 汽水音乐 | 可用；播放需扫码登录 |
+
+四家均为非官方接入，未获平台授权：网易云音乐经 [NeteaseCloudMusicApiEnhanced](https://github.com/neteasecloudmusicapienhanced/api-enhanced)，QQ 音乐经 [@yakult-green-tea/qq-music-api](https://www.npmjs.com/package/@yakult-green-tea/qq-music-api)（在主进程内以本地服务运行），酷狗音乐与汽水音乐按网页端与客户端接口实现。
+
+平台官方开放接口不面向个人桌面软件，故只能采用上述方式。由此带来三点：仅供个人学习与自用（该类接口属未授权访问，并违反平台服务条款）；接口可能随时失效；账号存在被风控的可能。
+
+## 数据
+
+默认不上传任何数据。需要联网的环节如下：
+
+- **登录凭据**：加密后仅存本机，不写入日志。
+- **音频**：本机文件直接读取；在线音频经本地代理流式转发，不落盘。
+- **歌词**：随歌曲信息向平台请求，结果缓存在内存中，不写入磁盘。
+- **更新检查**：读取 GitHub Releases 公开信息。
+
+在线播放与搜索本身仍需向平台服务器发起请求，上述说明指 Aurora 自身的存储行为。
+
+## 已知限制
+
+- 四家在线接口均为第三方实现，可能随时失效。
+- 安装包未做代码签名。
+- 界面仅提供中文。
+- 歌词译文依赖平台返回，部分曲目只有原文。
+- 未登录时，QQ 音乐、酷狗音乐与汽水音乐不能取流。
+
+## 开发
+
+需要 Node.js 22 或更新版本。
+
+```bash
+npm install
+npm run dev        # 开发模式：热更新 + Electron 窗口
+npm run typecheck  # 类型检查
+npm test           # 单元测试
+npm run dist       # 打包 Windows 安装包到 release/
+```
+
+国内网络下 npm 与 Electron 二进制下载较慢，可在项目根目录新建 `.npmrc`：
+
+```ini
+registry=https://registry.npmmirror.com
+electron_mirror=https://npmmirror.com/mirrors/electron/
+```
+
+打包所需的环境变量与产物说明见 `package.json` 的 `build` 字段。
+
+## 致谢
+
+界面与交互参考以下项目，未使用其代码。
+
+- [Mineradio](https://github.com/XxHuberrr/Mineradio)（XxHuberrr，GPL-3.0，已停止维护）：歌词舞台与整体视觉方向。
+- [folia](https://github.com/chthollyphile/folia-major)（chthollyphile，闭源）：搜索页的来源标签，本地与在线共用一套卡片。
+- [QueMusic](https://github.com/bronekox/quemusic)（GPL-3.0）：搜索与导航的职责划分。
+- [Rhine Music Database](https://github.com/MikeQu223/Rhine-Music-Database)（MIT）：一级导航按意图划分。
+- [webwallgl](https://github.com/oneincase/webwallgl)（oneincase，MIT）：Wallpaper Engine 场景包的 WebGL 渲染。
+
+## 许可
+
+MIT，见 [LICENSE](LICENSE)。
