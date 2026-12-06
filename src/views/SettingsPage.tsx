@@ -149,6 +149,10 @@ const QUALITIES: { value: NeteaseQuality; label: string }[] = [
   { value: "higher", label: "较高" },
   { value: "exhigh", label: "极高" },
   { value: "lossless", label: "无损" },
+  { value: "hires", label: "Hi-Res" },
+  { value: "jyeffect", label: "环绕" },
+  { value: "sky", label: "沉浸" },
+  { value: "jymaster", label: "母带" },
 ];
 
 const CACHE_LIMITS = [

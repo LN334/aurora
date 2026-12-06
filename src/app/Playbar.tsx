@@ -16,8 +16,8 @@ const QUALITY_LABEL: Record<string, string> = {
   exhigh: "极高",
   lossless: "无损",
   hires: "Hi-Res",
-  jyeffect: "沉浸",
-  sky: "天空",
+  jyeffect: "环绕",
+  sky: "沉浸",
   jymaster: "母带",
 };
 
