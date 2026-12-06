@@ -1,0 +1,107 @@
+import { contextBridge, ipcRenderer } from "electron";
+
+const wallpaper = {
+  state: () => ipcRenderer.invoke("wallpaper:state"),
+  refresh: () => ipcRenderer.invoke("wallpaper:refresh"),
+  addDir: () => ipcRenderer.invoke("wallpaper:addDir"),
+  removeDir: (dir: string) => ipcRenderer.invoke("wallpaper:removeDir", dir),
+  setActive: (id: string | null) => ipcRenderer.invoke("wallpaper:setActive", id),
+  setStyle: (style: { dim?: number; blur?: number }) => ipcRenderer.invoke("wallpaper:setStyle", style),
+  reveal: (id: string) => ipcRenderer.invoke("wallpaper:reveal", id),
+  urlFor: (id: string) => "aurora-wallpaper://" + id,
+};
+
+/** 桌面歌词窗与主窗共用同一份 preload：主窗推快照与时钟，歌词窗收并回报矩形。 */
+const lyric = {
+  toggle: () => ipcRenderer.invoke("lyric:toggle"),
+  state: () => ipcRenderer.invoke("lyric:state"),
+  snapshot: () => ipcRenderer.invoke("lyric:snapshot-get"),
+  setLocked: (locked: boolean) => ipcRenderer.invoke("lyric:setLocked", locked),
+  close: () => ipcRenderer.send("lyric:close"),
+  push: (snapshot: unknown) => ipcRenderer.send("lyric:push", snapshot),
+  clock: (clock: unknown) => ipcRenderer.send("lyric:clock", clock),
+  hitArea: (rect: unknown) => ipcRenderer.send("lyric:hitArea", rect),
+  toolbarArea: (rect: unknown) => ipcRenderer.send("lyric:toolbarArea", rect),
+  command: (name: "toggle" | "next" | "prev") => ipcRenderer.send("lyric:command", name),
+  onSnapshot: (cb: (snapshot: unknown) => void) => {
+    const handler = (_e: unknown, value: unknown) => cb(value);
+    ipcRenderer.on("lyric:snapshot", handler);
+    return () => ipcRenderer.off("lyric:snapshot", handler);
+  },
+  onClock: (cb: (clock: unknown) => void) => {
+    const handler = (_e: unknown, value: unknown) => cb(value);
+    ipcRenderer.on("lyric:clock", handler);
+    return () => ipcRenderer.off("lyric:clock", handler);
+  },
+  onHover: (cb: (hovering: boolean) => void) => {
+    const handler = (_e: unknown, value: unknown) => cb(value === true);
+    ipcRenderer.on("lyric:hover", handler);
+    return () => ipcRenderer.off("lyric:hover", handler);
+  },
+  onStatus: (cb: (status: unknown) => void) => {
+    const handler = (_e: unknown, value: unknown) => cb(value);
+    ipcRenderer.on("lyric:status", handler);
+    return () => ipcRenderer.off("lyric:status", handler);
+  },
+  onCommand: (cb: (name: string) => void) => {
+    const handler = (_e: unknown, value: unknown) => cb(String(value));
+    ipcRenderer.on("lyric:command", handler);
+    return () => ipcRenderer.off("lyric:command", handler);
+  },
+};
+const settings = {
+  get: () => ipcRenderer.invoke("settings:get"),
+  patch: (patch: Record<string, unknown>) => ipcRenderer.invoke("settings:patch", patch),
+};
+
+const local = {
+  state: () => ipcRenderer.invoke("local:state"),
+  addDir: () => ipcRenderer.invoke("local:addDir"),
+  removeDir: (dir: string) => ipcRenderer.invoke("local:removeDir", dir),
+  rescan: () => ipcRenderer.invoke("local:rescan"),
+  reveal: (file: string) => ipcRenderer.invoke("local:reveal", file),
+};
+
+const updater = {
+  get: () => ipcRenderer.invoke("update:get"),
+  check: () => ipcRenderer.invoke("update:check"),
+  download: () => ipcRenderer.invoke("update:download"),
+  install: () => ipcRenderer.invoke("update:install"),
+  onState: (cb: (state: unknown) => void) => {
+    const handler = (_e: unknown, state: unknown) => cb(state);
+    ipcRenderer.on("update:state", handler);
+    return () => ipcRenderer.removeListener("update:state", handler);
+  },
+};
+
+const provider = {
+  caps: () => ipcRenderer.invoke("provider:caps"),
+  call: (id: string, method: string, args?: unknown[]) =>
+    ipcRenderer.invoke("provider:call", { provider: id, method, args }),
+};
+
+contextBridge.exposeInMainWorld("aurora", {
+  platform: process.platform,
+  versions: {
+    electron: process.versions.electron,
+    chrome: process.versions.chrome,
+    node: process.versions.node,
+  },
+  window: {
+    minimize: () => ipcRenderer.send("win:minimize"),
+    toggleMaximize: () => ipcRenderer.send("win:toggle-maximize"),
+    close: () => ipcRenderer.send("win:close"),
+    toggleFullscreen: () => ipcRenderer.send("win:toggle-fullscreen"),
+  },
+  wallpaper,
+  lyric,
+  local,
+  provider,
+  updater,
+  settings,
+  app: {
+    openUserData: () => ipcRenderer.invoke("app:openUserData"),
+    openExternal: (url: string) => ipcRenderer.invoke("app:openExternal", url),
+    version: () => ipcRenderer.invoke("app:version"),
+  },
+});

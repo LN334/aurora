@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: aurora-media: aurora-remote: aurora-wallpaper: https:; media-src 'self' blob: aurora-media: aurora-remote: aurora-wallpaper: https:; connect-src 'self' aurora-media: aurora-remote: aurora-wallpaper: https: ws://127.0.0.1:5173" />
+    <title>Aurora</title>
+    <!--
+      开屏。
+
+      这一段是纯标记 + 内联样式，HTML 一解析就在合成层上出画面，不等 React、
+      不等任何网络。它只承担一件事：窗口从出现到第一版界面画好的那一两百毫秒里，
+      屏幕上有个像样的东西，而不是一块底色。
+
+      刻意不用视频：视频是逐帧解码，启动期正好和 React 挂载、壁纸/封面首次解码
+      抢同一块 CPU，越是低配机器越会掉帧——「开屏动画卡」多半是这么来的。这里
+      全部是 CSS 渐变（一次性栅格化）加 transform/opacity 动画（只走合成器），
+      主线程忙的时候画面也不会停。
+
+      揭幕逻辑在 src/main.tsx：首帧之后按最短停留收掉，不拿网络请求当闸门。
+    -->
+                    <style>
+      #splash {
+        position: fixed;
+        inset: 0;
+        z-index: 9999;
+        overflow: hidden;
+        background: #05060a;
+        transition: opacity 260ms ease;
+      }
+      #splash.is-gone {
+        opacity: 0;
+        pointer-events: none;
+      }
+
+      /* 内容延迟淡入：命中缓存的秒开时，遮罩还没画出来就揭了，不会闪一下。 */
+      #splash .stage {
+        position: absolute;
+        inset: 0;
+        opacity: 0;
+        animation: splash-in 520ms ease 120ms forwards;
+      }
+      @keyframes splash-in {
+        to { opacity: 1 }
+      }
+
+      /* 旧版那支实拍极光，沿用素材；它只在首帧之后才开始播，不抢启动那几百毫秒。 */
+      #splash .film {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+      }
+
+      #splash .veil {
+        position: absolute;
+        inset: 0;
+        background:
+          radial-gradient(120% 92% at 50% 46%, rgb(5 6 10 / 0.06) 0%, rgb(5 6 10 / 0.4) 62%, rgb(5 6 10 / 0.86) 100%),
+          linear-gradient(180deg, rgb(5 6 10 / 0.5), rgb(5 6 10 / 0.12) 36%, rgb(5 6 10 / 0.66));
+      }
+
+      #splash .word {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        opacity: 0;
+        transform: translateY(10px);
+        animation: splash-word 760ms cubic-bezier(0.22, 0.7, 0.25, 1) 200ms forwards;
+      }
+      #splash .name {
+        font: 300 38px/1 "Segoe UI", system-ui, "Microsoft YaHei", sans-serif;
+        letter-spacing: 0.26em;
+        text-indent: 0.26em;
+        color: rgb(247 247 251 / 0.95);
+        text-shadow: 0 2px 28px rgb(4 8 12 / 0.6);
+      }
+      @keyframes splash-word {
+        to { opacity: 1; transform: translateY(0) }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        #splash .word { animation: none; opacity: 1; transform: none }
+      }
+    </style>
+  </head>
+  <body>
+                    <div id="splash" aria-hidden="true">
+      <span class="stage">
+        <video class="film" id="splash-film" muted loop playsinline preload="metadata" poster="/air-splash.jpg">
+          <source src="/aurora-splash.mp4" type="video/mp4" />
+        </video>
+        <span class="veil"></span>
+        <span class="word"><span class="name">Aurora</span></span>
+      </span>
+    </div>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

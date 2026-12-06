@@ -1,0 +1,73 @@
+/* 第一次启动：选平台 */
+.wlc {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: 40px;
+  background:
+    radial-gradient(80% 70% at 18% 8%, rgba(139, 124, 255, 0.18), transparent 62%),
+    radial-gradient(70% 60% at 88% 88%, rgba(74, 211, 196, 0.1), transparent 60%),
+    #08080b;
+}
+.wlc-panel { width: min(560px, 100%); }
+.wlc-kicker { margin: 0 0 10px; font-size: 11.5px; letter-spacing: 0.22em; color: var(--text-3); }
+.wlc-title { margin: 0; font-size: 34px; font-weight: 660; letter-spacing: -0.5px; }
+.wlc-sub { margin: 12px 0 26px; font-size: 12.5px; line-height: 1.7; color: var(--text-2); }
+.wlc-list { display: flex; flex-direction: column; gap: 8px; }
+.wlc-row {
+  display: grid;
+  grid-template-columns: 8px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: rgba(16, 16, 22, 0.7);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.16s ease, background 0.16s ease;
+}
+.wlc-row:hover { border-color: var(--line-2); background: rgba(22, 22, 30, 0.8); }
+.wlc-row.on { border-color: rgba(139, 124, 255, 0.5); background: rgba(139, 124, 255, 0.11); }
+.wlc-dot { width: 8px; height: 8px; border-radius: 50%; }
+.wlc-name { font-size: 13.5px; font-weight: 600; }
+.wlc-desc { grid-column: 2; grid-row: 2; font-size: 11px; color: var(--text-3); }
+.wlc-box {
+  grid-column: 3;
+  grid-row: 1 / span 2;
+  width: 18px;
+  height: 18px;
+  border: 1px solid var(--line-2);
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 11px;
+  color: #0a0a0e;
+  transition: background 0.16s ease, border-color 0.16s ease;
+}
+.wlc-box.on { background: #b9aeff; border-color: #b9aeff; }
+.wlc-foot { display: flex; align-items: center; gap: 18px; margin-top: 24px; }
+.wlc-go {
+  height: 40px;
+  padding: 0 24px;
+  border: 0;
+  border-radius: 999px;
+  background: #f4f4f8;
+  color: #0a0a0e;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: opacity 0.16s ease;
+}
+.wlc-go:disabled { opacity: 0.3; cursor: default; }
+.wlc-skip {
+  border: 0;
+  background: none;
+  padding: 0;
+  font-size: 12px;
+  color: var(--text-3);
+  cursor: pointer;
+}
+.wlc-skip:hover { color: var(--text-2); }

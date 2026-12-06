@@ -1,0 +1,76 @@
+import { loadSettings } from "../settings";
+import type { Capability, Provider, ProviderId, Result } from "./types";
+
+/**
+ * 注册表：渲染层只跟这里说话。
+ *
+ * 一条通道装下所有平台的所有能力 —— `call(provider, method, args)`。旧仓
+ * 的最初版本是「每能力一条 ipcMain.handle」，五家乘二十个能力就是上百条
+ * 通道名，每加一家要改三处名字，而且「这家没这个能力」表达不出来（渲染层
+ * 拿到的是 Electron 那句 'No handler registered'，跟业务无关）。
+ */
+const providers = new Map<ProviderId, Provider>();
+
+export function registerProvider(provider: Provider): void {
+  providers.set(provider.id, provider);
+}
+
+export interface ProviderInfo {
+  id: ProviderId;
+  label: string;
+  accent: string;
+  capabilities: Capability[];
+  /** 用户有没有在首启/设置里启用它。没启用既不搜也不取流（本机不受限）。 */
+  enabled: boolean;
+}
+
+export function providerInfos(): ProviderInfo[] {
+  const enabled = loadSettings().enabledProviders;
+  return Array.from(providers.values()).map((p) => ({
+    id: p.id,
+    label: p.label,
+    accent: p.accent,
+    capabilities: [...p.capabilities],
+    enabled: p.id === "local" || enabled.includes(p.id),
+  }));
+}
+
+export function hasCapability(id: ProviderId, capability: Capability): boolean {
+  return providers.get(id)?.capabilities.includes(capability) ?? false;
+}
+
+type AnyMethod = (...args: unknown[]) => unknown;
+
+export async function callProvider(
+  id: ProviderId,
+  method: string,
+  args: unknown[] = [],
+): Promise<Result<unknown>> {
+  const provider = providers.get(id);
+  if (!provider) {
+    return { ok: false, code: "unknown-provider", message: "没有接入 " + id };
+  }
+  /* 没启用的平台一律当「不存在」：搜索、榜单、目录、取流都走这条通道，
+     在这里拦一次胜过在每个页面各写一遍。本机是本地文件，不算平台。 */
+  if (id !== "local" && !loadSettings().enabledProviders.includes(id)) {
+    return {
+      ok: false,
+      code: "disabled",
+      message: provider.label + "未启用",
+    };
+  }
+  const fn = (provider as unknown as Record<string, unknown>)[method];
+  if (typeof fn !== "function") {
+    return {
+      ok: false,
+      code: "unsupported",
+      message: provider.label + " 不支持 " + method,
+    };
+  }
+  try {
+    return { ok: true, data: await (fn as AnyMethod).apply(provider, args) };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    return { ok: false, code: "failed", message };
+  }
+}

@@ -1,0 +1,273 @@
+import { useEffect, useRef, useState } from "react";
+import { Icon } from "../ui/Icon";
+import { Cover } from "../ui/Cover";
+import { modeOf, usePlayer, type PlayMode } from "../features/player/store";
+import { useSettings } from "../features/settings/store";
+import { SOURCE_COLOR, SOURCE_LABEL, fmtDuration } from "../features/library/model";
+import { useView } from "./view";
+import { QueuePanel } from "./QueuePanel";
+import { EqPanel } from "./EqPanel";
+
+/** 上游给的档位是英文键，界面上说人话。表里没有的原样显示。 */
+const QUALITY_LABEL: Record<string, string> = {
+  standard: "标准",
+  higher: "较高",
+  exhigh: "极高",
+  lossless: "无损",
+  hires: "Hi-Res",
+  jyeffect: "沉浸",
+  sky: "天空",
+  jymaster: "母带",
+};
+
+const MODE_LABEL: Record<PlayMode, string> = {
+  order: "顺序播放",
+  loop: "列表循环",
+  one: "单曲循环",
+  shuffle: "随机播放",
+};
+
+const MODE_ICON: Record<PlayMode, "order" | "repeat" | "repeatOne" | "shuffle"> = {
+  order: "order",
+  loop: "repeat",
+  one: "repeatOne",
+  shuffle: "shuffle",
+};
+
+export function Playbar() {
+  const track = usePlayer((s) => s.track);
+  const playing = usePlayer((s) => s.playing);
+  const roaming = usePlayer((s) => s.roaming);
+  const progress = usePlayer((s) => s.progress);
+  const quality = usePlayer((s) => s.quality);
+  const toggle = usePlayer((s) => s.toggle);
+  const next = usePlayer((s) => s.next);
+  const prev = usePlayer((s) => s.prev);
+  const setRoam = usePlayer((s) => s.setRoam);
+  const like = usePlayer((s) => s.like);
+  const liked = usePlayer((s) => s.likes.some((t) => t.id === track.id));
+  const mode = usePlayer((s) => modeOf(s.shuffle, s.repeat));
+  const cycleMode = usePlayer((s) => s.cycleMode);
+  const seek = usePlayer((s) => s.seek);
+  const muted = usePlayer((s) => s.muted);
+  const toggleMute = usePlayer((s) => s.toggleMute);
+  const setView = useView((s) => s.setView);
+  const volume = useSettings((s) => s.value.volume);
+  const patch = useSettings((s) => s.patch);
+
+  const [queueOpen, setQueueOpen] = useState(false);
+  const [eqOpen, setEqOpen] = useState(false);
+  /* 桌面歌词窗的开关归主进程管，这里只跟着广播走，免得两处各记一份。 */
+  const [lyricOpen, setLyricOpen] = useState(false);
+
+  useEffect(() => {
+    void window.aurora?.lyric.state().then((s) => setLyricOpen(s.open));
+    return window.aurora?.lyric.onStatus((s) => setLyricOpen(s.open));
+  }, []);
+  /* 拖进度时先动界面，松手才真的跳：一秒里几十次 seek 会让播放器抖。 */
+  const [scrub, setScrub] = useState<number | null>(null);
+  /* 拖动中即使指针离开喇叭区域也保持音量条展开。 */
+  const [volDrag, setVolDrag] = useState(false);
+  /* 滚轮可能在一帧内连发，patch 是异步落盘的，基准值得自己累加。 */
+  const volRef = useRef(volume);
+  useEffect(() => {
+    volRef.current = volume;
+  }, [volume]);
+  const shown = scrub ?? progress;
+
+  const ratioAt = (el: HTMLElement, clientX: number) => {
+    const r = el.getBoundingClientRect();
+    return Math.min(1, Math.max(0, (clientX - r.left) / r.width));
+  };
+
+  const elapsed = Math.floor(track.duration * progress);
+  const volLevel = muted ? 0 : volume;
+
+  return (
+    <footer className={"playbar" + (roaming ? " is-roam" : "")}>
+      <div
+        className={"pb-progress" + (scrub !== null ? " is-scrub" : "")}
+        onPointerDown={(e) => {
+          e.currentTarget.setPointerCapture(e.pointerId);
+          setScrub(ratioAt(e.currentTarget, e.clientX));
+        }}
+        onPointerMove={(e) => {
+          if (scrub === null) return;
+          setScrub(ratioAt(e.currentTarget, e.clientX));
+        }}
+        onPointerUp={(e) => {
+          if (scrub === null) return;
+          seek(ratioAt(e.currentTarget, e.clientX));
+          setScrub(null);
+        }}
+        onPointerCancel={() => setScrub(null)}
+      >
+        <div className="track">
+          <div className="track-fill" style={{ width: shown * 100 + "%" }} />
+          <span className="track-dot" style={{ left: shown * 100 + "%" }} />
+        </div>
+      </div>
+
+      <div className="now">
+        <button className="now-cover" aria-label="打开播放页" onClick={() => setView("now")}>
+          <Cover seed={track.album} src={track.cover} size={46} radius={10} />
+          <span className="now-cover-hover">
+            <Icon name="expand" size={15} />
+          </span>
+        </button>
+
+        <button className="now-meta now-link" onClick={() => setView("now")}>
+          <div className="now-title">{track.title}</div>
+          <div className="now-sub">
+            <span className="now-artist">{track.artist}</span>
+            <span className="now-dot" />
+            <span className="now-src">
+              <span className="src-dot" style={{ background: SOURCE_COLOR[track.source] }} />
+              {SOURCE_LABEL[track.source]}
+            </span>
+            {roaming ? (
+              <>
+                <span className="now-dot" />
+                <span className="now-src roam">
+                  <Icon name="radio" size={10} />
+                  漫游
+                </span>
+              </>
+            ) : null}
+          </div>
+        </button>
+
+        <button
+          className={"icon-btn heart-btn" + (liked ? " on" : "")}
+          aria-label="喜欢"
+          onClick={() => like(track)}
+        >
+          <Icon name="heart" size={16} />
+        </button>
+      </div>
+
+      <div className="transport">
+        <div className="transport-row">
+          {!roaming && (
+            <button
+              className={"icon-btn" + (mode !== "order" ? " on-accent" : "")}
+              data-act="mode"
+              aria-label={MODE_LABEL[mode]}
+              title={MODE_LABEL[mode]}
+              onClick={cycleMode}
+            >
+              <Icon name={MODE_ICON[mode]} size={16} />
+            </button>
+          )}
+          <button className="icon-btn" aria-label="上一首" onClick={prev}>
+            <Icon name="prev" size={19} />
+          </button>
+          <button className="play-btn" aria-label={playing ? "暂停" : "播放"} onClick={toggle}>
+            <Icon name={playing ? "pause" : "play"} size={16} style={{ marginLeft: 2 }} />
+          </button>
+          <button className="icon-btn" aria-label="下一首" onClick={next}>
+            <Icon name="next" size={19} />
+          </button>
+          {roaming && (
+            <button
+              className="icon-btn roam-toggle on"
+              data-act="roam"
+              aria-label="退出漫游" title="退出漫游"
+            onClick={() => setRoam(false)}
+            >
+              <Icon name="radio" size={16} />
+            </button>
+          )}
+        </div>
+      </div>
+
+      <div className="tools">
+        {quality && (
+          <span className="pb-quality" title="当前音质">
+            {QUALITY_LABEL[quality] ?? quality}
+          </span>
+        )}
+        <span className="pb-time tnum">
+          {fmtDuration(elapsed)} / {fmtDuration(track.duration)}
+        </span>
+        <button
+          className={"icon-btn" + (lyricOpen ? " on-accent" : "")}
+          data-act="lyric-window"
+          aria-label="桌面歌词"
+          title="桌面歌词"
+          onClick={() => void window.aurora?.lyric.toggle().then(setLyricOpen)}
+        >
+          <Icon name="desktopLyric" size={16} />
+        </button>
+        <button
+          className={"icon-btn" + (eqOpen ? " on-accent" : "")}
+          data-act="eq"
+          aria-label="均衡器"
+          title="均衡器"
+          onClick={() => {
+            setEqOpen((v) => !v);
+            setQueueOpen(false);
+          }}
+        >
+          <Icon name="sliders" size={16} />
+        </button>
+        <button
+          className={"icon-btn" + (queueOpen ? " on-accent" : "")}
+          data-act="queue"
+          aria-label="队列"
+          title="播放队列"
+          onClick={() => {
+            setQueueOpen((v) => !v);
+            setEqOpen(false);
+          }}
+        >
+          <Icon name="queue" size={16} />
+        </button>
+        <div
+          className={"vol" + (volDrag ? " is-drag" : "")}
+          onWheel={(e) => {
+            const next = Math.min(1, Math.max(0, volRef.current + (e.deltaY < 0 ? 0.05 : -0.05)));
+            volRef.current = next;
+            void patch({ volume: Number(next.toFixed(2)) });
+            if (muted) toggleMute();
+          }}
+        >
+          <button
+            className="icon-btn"
+            data-act="mute"
+            aria-label={muted ? "取消静音" : "静音"}
+            title={muted ? "取消静音" : "静音"}
+            onClick={toggleMute}
+          >
+            <Icon name={muted || volume === 0 ? "volumeMute" : "volume"} size={16} />
+          </button>
+          <div
+            className="vol-track"
+            role="presentation"
+            title={Math.round(volLevel * 100) + "%"}
+            onPointerDown={(e) => {
+              e.currentTarget.setPointerCapture(e.pointerId);
+              setVolDrag(true);
+              void patch({ volume: ratioAt(e.currentTarget, e.clientX) });
+              if (muted) toggleMute();
+            }}
+            onPointerMove={(e) => {
+              if (!e.currentTarget.hasPointerCapture(e.pointerId)) return;
+              void patch({ volume: ratioAt(e.currentTarget, e.clientX) });
+            }}
+            onPointerUp={(e) => {
+              if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
+              setVolDrag(false);
+            }}
+            onPointerCancel={() => setVolDrag(false)}
+          >
+            <div className="vol-fill" style={{ width: volLevel * 100 + "%" }} />
+          </div>
+        </div>
+      </div>
+
+      {queueOpen && <QueuePanel onClose={() => setQueueOpen(false)} />}
+      {eqOpen && <EqPanel onClose={() => setEqOpen(false)} />}
+    </footer>
+  );
+}

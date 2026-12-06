@@ -1,0 +1,110 @@
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: transparent;
+  overflow: hidden;
+  user-select: none;
+  font-family: -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+}
+
+.lw {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  box-sizing: border-box;
+}
+
+.lw-bar {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 9px 22px 11px;
+  border-radius: 14px;
+  background: rgba(9, 9, 13, 0.6);
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.34);
+  -webkit-app-region: drag;
+}
+
+.lw-bar.is-locked {
+  background: transparent;
+  box-shadow: none;
+}
+
+.lw-line {
+  font-size: var(--lw-size, 28px);
+  font-weight: 620;
+  line-height: 1.28;
+  letter-spacing: 0.02em;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: center;
+  background-image: linear-gradient(
+    90deg,
+    #fff 0,
+    #fff var(--lw-sweep, 0%),
+    rgba(255, 255, 255, 0.42) var(--lw-sweep, 0%),
+    rgba(255, 255, 255, 0.42) 100%
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 2px 12px rgba(0, 0, 0, 0.55));
+}
+
+.lw-line.is-idle {
+  background-image: none;
+  color: rgba(255, 255, 255, 0.66);
+}
+
+.lw-next {
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.42);
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lw-tools {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 7px;
+  border-radius: 10px;
+  background: rgba(13, 13, 18, 0.9);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.38);
+  -webkit-app-region: no-drag;
+}
+
+.lw-btn {
+  height: 24px;
+  min-width: 26px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(255, 255, 255, 0.74);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.lw-btn:hover {
+  background: rgba(255, 255, 255, 0.13);
+  color: #fff;
+}
+
+.lw-gap {
+  width: 10px;
+}

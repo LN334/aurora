@@ -1,0 +1,128 @@
+import { useEffect, useRef } from "react";
+import { Topbar } from "./app/Topbar";
+import { Sidebar } from "./app/Sidebar";
+import { Playbar } from "./app/Playbar";
+import { Notice } from "./ui/Notice";
+import { useView } from "./app/view";
+import { useAudioSync } from "./features/player/useAudioSync";
+import { useHotkeys } from "./features/player/useHotkeys";
+import { LyricBridge } from "./app/LyricBridge";
+import { hideSplash, splashHeld } from "./features/boot/splash";
+import { useSettings } from "./features/settings/store";
+import { usePlayer } from "./features/player/store";
+import { useLocal } from "./features/local/store";
+import { Wallpaper } from "./features/wallpaper/Wallpaper";
+import { usePlatformLikes } from "./features/library/likes";
+import { useCatalog } from "./features/catalog/store";
+import { useWallpaper } from "./features/wallpaper/store";
+import { HomePage } from "./views/HomePage";
+import { NowPage } from "./views/NowPage";
+import { PlaylistsPage } from "./views/PlaylistsPage";
+import { AlbumsPage } from "./views/AlbumsPage";
+import { ArtistsPage } from "./views/ArtistsPage";
+import { LocalPage } from "./views/LocalPage";
+import { CollectedAlbumsPage } from "./views/CollectedAlbumsPage";
+import { RankingPage } from "./views/RankingPage";
+import { LikedPage } from "./views/LikedPage";
+import { RecentPage } from "./views/RecentPage";
+import { SettingsPage } from "./views/SettingsPage";
+import { AccountPage } from "./views/AccountPage";
+import { DetailPage } from "./views/DetailPage";
+import { WelcomePage } from "./views/WelcomePage";
+
+export default function App() {
+  const init = useWallpaper((s) => s.init);
+  const initSettings = useSettings((s) => s.init);
+  const initLocal = useLocal((s) => s.init);
+  const view = useView((s) => s.view);
+  const detail = useView((s) => s.detail);
+  const reduceMotion = useSettings((s) => s.value.reduceMotion);
+  const settingsReady = useSettings((s) => s.ready);
+  const onboarded = useSettings((s) => s.value.onboarded);
+  const enabledProviders = useSettings((s) => s.value.enabledProviders);
+  const setNotice = usePlayer((s) => s.setNotice);
+  const setView = useView((s) => s.setView);
+  const refreshLikes = usePlatformLikes((s) => s.refresh);
+  useAudioSync();
+  useHotkeys();
+
+  useEffect(() => {
+    void init();
+    void initSettings();
+    void initLocal();
+  }, [init, initSettings, initLocal]);
+
+  useEffect(() => {
+    /*
+     * 设置回来之后才揭幕：首次启动要按 onboarded 决定画引导页还是主界面，
+     * 早揭一下会闪一帧首页再被盖成引导页。设置只是一个 IPC，几毫秒。
+     */
+    if (settingsReady && !splashHeld) hideSplash();
+  }, [settingsReady]);
+
+  /*
+   * 一家在线平台都没启用时说一句，并给一个出口。
+   * 只在本次启动说一次——用户明确选了「稍后再选」之后，不该每次切页都弹。
+   */
+  const nudged = useRef(false);
+  useEffect(() => {
+    if (!settingsReady || !onboarded) return;
+    if (enabledProviders.length > 0 || nudged.current) return;
+    nudged.current = true;
+    setNotice({
+      text: "尚未启用任何在线平台",
+      action: { label: "去设置", onClick: () => setView("settings") },
+    });
+  }, [settingsReady, onboarded, enabledProviders, setNotice, setView]);
+
+  /* 「我喜欢的」= 各平台喜欢 + 本地红心；启用平台变了要重新取一次。 */
+  const enabledKey = enabledProviders.join(",");
+  useEffect(() => {
+    if (!settingsReady || !onboarded) return;
+    void refreshLikes();
+  }, [settingsReady, onboarded, enabledKey, refreshLikes]);
+
+  /* 目录同理：开关变了要重拉，否则关掉的平台还挂在首页与库里。首次挂载由页面自己 init。 */
+  const catalogRefresh = useCatalog((s) => s.refresh);
+  const catalogFirst = useRef(true);
+  useEffect(() => {
+    if (!settingsReady || !onboarded) return;
+    if (catalogFirst.current) {
+      catalogFirst.current = false;
+      return;
+    }
+    catalogRefresh();
+  }, [settingsReady, onboarded, enabledKey, catalogRefresh]);
+
+  /* 设置没回来之前什么都不画（开屏还盖着），免得 onboarded 的初值 false 让引导页闪一下。 */
+  if (!settingsReady) return null;
+  if (!onboarded) return <WelcomePage />;
+
+  let page = <HomePage />;
+  if (view === "now") page = <NowPage />;
+  else if (view === "rank") page = <RankingPage />;
+  else if (view === "playlists") page = <PlaylistsPage />;
+  else if (view === "albums") page = <AlbumsPage />;
+  else if (view === "artists") page = <ArtistsPage />;
+  else if (view === "collected") page = <CollectedAlbumsPage />;
+  else if (view === "local") page = <LocalPage />;
+  else if (view === "liked") page = <LikedPage />;
+  else if (view === "recent") page = <RecentPage />;
+  else if (view === "settings") page = <SettingsPage />;
+  else if (view === "account") page = <AccountPage />;
+
+  if (detail) page = <DetailPage detail={detail} />;
+
+  return (
+    <div className={"app" + (view === "now" ? " is-now" : "")} data-motion={reduceMotion ? "off" : "on"}>
+      <Wallpaper />
+      <div className="paper" />
+      <Topbar />
+      <Sidebar />
+      <main className="main">{page}</main>
+      <LyricBridge />
+      <Playbar />
+      <Notice />
+    </div>
+    );
+}

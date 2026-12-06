@@ -1,0 +1,190 @@
+import { useEffect, useState } from "react";
+import { create } from "zustand";
+import type { ProviderAlbum, ProviderArtist, ProviderId, ProviderPlaylist, ProviderTrack } from "../../bridge/env";
+import {
+  albumFromProvider,
+  artistFromProvider,
+  playlistFromProvider,
+  trackFromProvider,
+} from "../library/fromProvider";
+import { mergeAlbums, mergeArtists, mergePlaylists, mergeTracks } from "../library/merge";
+import type { Album, Artist, Playlist, Track } from "../library/model";
+import { useSettings } from "../settings/store";
+
+type Row = { songs?: ProviderTrack[]; playlists?: ProviderPlaylist[] };
+
+export type DiscoverKind = "newsongs" | "playlists" | "quality";
+
+/**
+ * 首页与库页的目录有多源：哪家有推荐就拉哪家，再按「同歌合并、同名歌单并列来源」合起来。
+ * 平台各自的推荐口径不同，正好互补 —— 只用一家时页面会显得各家歌都长一样。
+ */
+async function callOne<T>(provider: ProviderId, method: string, args: unknown[]): Promise<T | null> {
+  const api = window.aurora?.provider;
+  if (!api) return null;
+  try {
+    const res = await api.call<T>(provider, method, args);
+    return res.ok ? res.data : null;
+  } catch {
+    return null;
+  }
+}
+
+async function withCap(cap: string): Promise<ProviderId[]> {
+  const api = window.aurora?.provider;
+  if (!api) return [];
+  const all = await api.caps().catch(() => []);
+  const order = useSettings.getState().value.providerOrder;
+  const idx = (id: string) => {
+    const at = order.indexOf(id);
+    return at < 0 ? 99 : at;
+  };
+  return all
+    .filter((i) => i.capabilities.includes(cap) && i.enabled)
+    .map((i) => i.id as ProviderId)
+    .sort((a, b) => idx(a) - idx(b));
+}
+
+/** 各家交替取，避免排前面的那家独占整屏 */
+function interleave<T>(rows: T[][]): T[] {
+  const out: T[] = [];
+  const max = Math.max(0, ...rows.map((r) => r.length));
+  for (let i = 0; i < max; i += 1) {
+    for (const row of rows) if (row[i] !== undefined) out.push(row[i]);
+  }
+  return out;
+}
+
+async function gather(kind: DiscoverKind, limit: number) {
+  const ids = await withCap("discover");
+  const rows = await Promise.all(ids.map((id) => callOne<Row>(id, "discover", [kind, limit])));
+  return {
+    songs: mergeTracks(interleave(rows.map((r) => (r?.songs ?? []).map(trackFromProvider)))),
+    playlists: mergePlaylists(rows.flatMap((r) => (r?.playlists ?? []).map(playlistFromProvider))),
+  };
+}
+
+/**
+ * 库页面共用的目录：推荐歌单、新碟、热门歌手。各页各取一次会把同一接口打三遍，
+ * 且每次进页都要等；这里拉一次存住，谁先进来都直接有内容。
+ */
+type CatalogState = {
+  ready: boolean;
+  loading: boolean;
+  error: string | null;
+  playlists: Playlist[];
+  myPlaylists: Playlist[];
+  albums: Album[];
+  artists: Artist[];
+  init: () => void;
+  refreshPlaylists: () => void;
+  /** 启用平台变了：清缓存重拉，否则关掉的平台还会留在页面上。 */
+  refresh: () => void;
+};
+
+let started = false;
+
+export const useCatalog = create<CatalogState>((set, get) => ({
+  ready: false,
+  loading: false,
+  error: null,
+  playlists: [],
+  myPlaylists: [],
+  albums: [],
+  artists: [],
+
+  init: () => {
+    if (started || get().loading) return;
+    started = true;
+    set({ loading: true, error: null });
+
+    void (async () => {
+      try {
+        const [disc, mineIds, albumIds, artistIds] = await Promise.all([
+          gather("playlists", 18),
+          withCap("myPlaylists"),
+          withCap("topAlbums"),
+          withCap("topArtists"),
+        ]);
+        const mine = await Promise.all(
+          mineIds.map((id) => callOne<ProviderPlaylist[]>(id, "myPlaylists", [])),
+        );
+        const albums = await Promise.all(
+          albumIds.map((id) => callOne<ProviderAlbum[]>(id, "topAlbums", [18])),
+        );
+        const artists = await Promise.all(
+          artistIds.map((id) => callOne<ProviderArtist[]>(id, "topArtists", [24])),
+        );
+        const albumList = mergeAlbums(
+          interleave(albums.map((a) => (a ?? []).map(albumFromProvider))),
+        );
+        const artistList = mergeArtists(
+          interleave(artists.map((a) => (a ?? []).map(artistFromProvider))),
+        );
+        const mineList = mergePlaylists(
+          interleave(mine.map((m) => (m ?? []).map(playlistFromProvider))),
+        );
+        set({
+          playlists: disc.playlists,
+          myPlaylists: mineList,
+          albums: albumList,
+          artists: artistList,
+          ready: true,
+          loading: false,
+          error:
+            disc.playlists.length || mineList.length || albumList.length || artistList.length
+              ? null
+              : "目录读取失败，请检查网络后重试",
+        });
+      } catch (e) {
+        started = false;
+        set({ ready: true, loading: false, error: "目录读取失败：" + String(e) });
+      }
+    })();
+  },
+
+  refresh: () => {
+    started = false;
+    set({ playlists: [], myPlaylists: [], albums: [], artists: [], ready: false, error: null });
+    get().init();
+  },
+
+  refreshPlaylists: () => {
+    void (async () => {
+      const disc = await gather("playlists", 18);
+      if (disc.playlists.length > 0) set({ playlists: disc.playlists });
+    })();
+  },
+}));
+
+/** 只在首页出现的新歌流：不塞进共享 store。 */
+const songCache = new Map<DiscoverKind, Track[]>();
+
+export function useDiscover(kind: DiscoverKind, limit = 12): { songs: Track[]; loading: boolean } {
+  const [songs, setSongs] = useState<Track[]>(songCache.get(kind) ?? []);
+  const [loading, setLoading] = useState(songs.length === 0);
+
+  useEffect(() => {
+    if (songCache.has(kind)) return;
+    let alive = true;
+    void (async () => {
+      // 第一次空（上游抖动）就重试一次；空结果不写缓存，否则这一页会永远空着
+      let next = (await gather(kind, limit)).songs;
+      if (!alive) return;
+      if (next.length === 0) {
+        await new Promise((r) => setTimeout(r, 900));
+        if (!alive) return;
+        next = (await gather(kind, limit)).songs;
+        if (!alive) return;
+      }
+      if (next.length > 0) songCache.set(kind, next);
+      setSongs(next);
+      setLoading(false);
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [kind, limit]);
+
+  return { songs, loading };
+}

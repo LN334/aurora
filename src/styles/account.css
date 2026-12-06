@@ -1,0 +1,186 @@
+/* ── 账号页 ────────────────────────────────────────────────── */
+
+.acct-page {
+  max-width: 780px;
+}
+
+.acct-head {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  margin-bottom: 4px;
+}
+
+.acct-count {
+  font-size: 12px;
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.acct-error {
+  margin: 6px 0 14px;
+  font-size: 12.5px;
+  color: #ff8f9e;
+}
+
+.acct-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.acct-card {
+  /* 壁纸亮部会从半透明卡片里透出来，把字吃掉；这里比表格更实一点 */
+  background: rgba(11, 11, 16, 0.88);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: rgba(11, 11, 16, 0.74);
+  backdrop-filter: blur(30px) saturate(1.3);
+}
+
+.acct-avatar {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--bg-3);
+}
+
+.acct-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.acct-avatar-fallback {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  font-size: 16px;
+  font-weight: 600;
+  color: #fff;
+  opacity: 0.9;
+}
+
+.acct-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.acct-name {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 14px;
+  font-weight: 560;
+  color: var(--text);
+}
+
+.acct-vip {
+  font-style: normal;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.4px;
+  padding: 1px 5px;
+  border-radius: 5px;
+  color: #ffe1a3;
+  background: rgba(255, 209, 128, 0.16);
+}
+
+.acct-lv {
+  font-style: normal;
+  font-size: 10px;
+  padding: 1px 5px;
+  border-radius: 5px;
+  color: var(--text-2);
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.acct-sub {
+  font-size: 12px;
+  color: var(--text-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ── 扫码登录弹层 ───────────────────────────────────────────── */
+
+.acct-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: rgba(4, 4, 7, 0.5);
+  backdrop-filter: blur(3px);
+}
+
+.acct-qr {
+  position: fixed;
+  z-index: 41;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 296px;
+  padding: 16px 18px 18px;
+  border: 1px solid var(--line-2);
+  border-radius: 18px;
+  background: rgba(14, 14, 19, 0.97);
+  box-shadow: 0 28px 70px rgba(0, 0, 0, 0.55);
+}
+
+.acct-qr-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 550;
+  color: var(--text);
+  margin-bottom: 14px;
+}
+
+.acct-qr-close {
+  margin-left: auto;
+}
+
+.acct-qr-body {
+  position: relative;
+  display: grid;
+  place-items: center;
+  padding: 12px;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.acct-qr-body.is-dim img {
+  opacity: 0.14;
+  filter: blur(1px);
+}
+
+.acct-qr-refresh {
+  position: absolute;
+  height: 32px;
+  padding: 0 16px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 12.5px;
+  font-weight: 550;
+}
+
+.acct-qr-tip {
+  margin-top: 12px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--text-2);
+}

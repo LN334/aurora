@@ -1,0 +1,24 @@
+/* 未启用任何平台时的提示条 */
+.src-hint {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  margin: 14px 0 4px;
+  padding: 12px 16px;
+  border: 1px solid rgba(139, 124, 255, 0.34);
+  border-radius: var(--radius);
+  background: rgba(139, 124, 255, 0.1);
+  color: #d3ccff;
+  font-size: 12.5px;
+  text-align: left;
+  cursor: pointer;
+}
+.src-hint:hover { background: rgba(139, 124, 255, 0.16); }
+.src-hint-go { margin-left: auto; font-size: 12px; color: var(--text-2); }
+
+/* 音源页：停用行与开关 */
+.src-row.off { opacity: 0.55; }
+.src-row.off:hover { opacity: 0.82; }
+.src-row .switch { border: 0; padding: 0; justify-self: center; cursor: pointer; }
+.src-row .switch-knob { pointer-events: none; }

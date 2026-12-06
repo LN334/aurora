@@ -1,0 +1,233 @@
+/* 均衡器：右浮层，贴着播放条上沿，和队列面板同一套位置规则。 */
+.eq-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 34;
+}
+
+.eq-pop {
+  position: fixed;
+  right: 14px;
+  bottom: calc(var(--playbar-h) + 10px);
+  z-index: 35;
+  width: 386px;
+  padding: 14px 16px 12px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius-lg);
+  /* 面板要能看清刻度：这里不用半透玻璃，透一点壁纸就会把推子吃掉。 */
+  background: #0d0d13;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+  animation: eq-in 0.18s ease-out;
+}
+
+.eq-pop.is-closing {
+  animation: eq-out 0.16s ease-in forwards;
+}
+
+@keyframes eq-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes eq-out {
+  from { opacity: 1; transform: none; }
+  to { opacity: 0; transform: translateY(6px); }
+}
+
+.eq-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.eq-title {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.eq-close {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-3);
+  cursor: pointer;
+}
+
+.eq-close:hover {
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--text);
+}
+
+.eq-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 0 10px;
+  font-size: 12.5px;
+  color: var(--text-2);
+}
+
+.eq-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.eq-preset {
+  height: 26px;
+  padding: 0 11px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text-2);
+  font-size: 11.5px;
+  cursor: pointer;
+}
+
+.eq-preset:hover {
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.09);
+}
+
+.eq-preset.on {
+  border-color: rgba(139, 124, 255, 0.45);
+  background: var(--accent-soft);
+  color: #d3ccff;
+}
+
+.eq-bands {
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  gap: 2px;
+  height: 168px;
+  margin-bottom: 12px;
+}
+
+.eq-bands.is-off {
+  opacity: 0.45;
+}
+
+.eq-band {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.eq-track {
+  position: relative;
+  flex: 1;
+  width: 100%;
+  border-radius: 6px;
+  cursor: ns-resize;
+  touch-action: none;
+}
+
+.eq-track:hover {
+  background: rgba(255, 255, 255, 0.035);
+}
+
+.eq-track:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* 轨道本身不画满，留一条细轨在中间，推子才有「硬件」的分向感。 */
+.eq-rail {
+  position: absolute;
+  left: 50%;
+  top: 4px;
+  bottom: 4px;
+  width: 5px;
+  margin-left: -2.5px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.13);
+}
+
+.eq-zero {
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  bottom: 50%;
+  height: 1px;
+  background: rgba(255, 255, 255, 0.22);
+}
+
+.eq-fill {
+  position: absolute;
+  left: 50%;
+  width: 5px;
+  margin-left: -2.5px;
+  border-radius: 3px;
+  background: linear-gradient(180deg, #8b7cff, #4ad3c4);
+}
+
+.eq-knob {
+  position: absolute;
+  left: 50%;
+  width: 12px;
+  height: 12px;
+  margin: 0 0 -6px -6px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 0 3px rgba(139, 124, 255, 0.22);
+}
+
+.eq-value {
+  font-size: 10px;
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.eq-freq {
+  font-size: 10px;
+  color: var(--text-3);
+}
+
+.eq-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.eq-hint {
+  font-size: 11px;
+  color: var(--text-3);
+}
+
+.eq-foot .ghost-btn {
+  height: 26px;
+  padding: 0 11px;
+  font-size: 11.5px;
+}
+
+/* 电平：底对齐的竖条，用 transform 缩放，不动布局。 */
+.eq-meter {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 44px;
+  margin: 2px 0 10px;
+  padding: 0 2px 1px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.eq-meter span {
+  flex: 1;
+  height: 100%;
+  border-radius: 2px 2px 0 0;
+  background: linear-gradient(180deg, #8b7cff, #4ad3c4);
+  transform: scaleY(0.02);
+  transform-origin: 50% 100%;
+  opacity: 0.9;
+  will-change: transform;
+}
+

@@ -1,0 +1,364 @@
+.cover {
+  position: relative;
+  overflow: hidden;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 10px 30px rgba(0, 0, 0, 0.35);
+  flex: none;
+}
+
+.cover::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  opacity: 0.5;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* ── 今日推荐 ─────────────────────────── */
+.hero {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 26px;
+  padding: 16px 16px 16px 22px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background:
+    linear-gradient(110deg, rgba(139, 124, 255, 0.16), rgba(74, 211, 196, 0.06) 55%, transparent),
+    var(--bg-1);
+  overflow: hidden;
+}
+
+.hero-copy {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  flex: 1;
+  min-width: 260px;
+}
+
+.hero-kicker {
+  font-size: 12.5px;
+  color: var(--text-3);
+  letter-spacing: 0.05em;
+}
+
+.hero-title {
+  font-size: 31px;
+  font-weight: 660;
+  margin: 6px 0 7px;
+  letter-spacing: -0.015em;
+}
+
+.hero-sub { font-size: 14px; color: var(--text-2); }
+
+.hero-acts { margin-top: 14px; }
+
+.hero-play {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 40px;
+  padding: 0 22px;
+  border-radius: 999px;
+  background: var(--text);
+  color: var(--bg);
+  font-size: 13.5px;
+  font-weight: 600;
+  transition: transform 0.16s;
+}
+
+.hero-play:hover { transform: scale(1.03); }
+
+/* ── 每日推荐封面墙 ───────────────────── */
+.disc-wall {
+  position: relative;
+  flex: none;
+  /* 缩小并居中：文字是主角，墙退到陪衬的位置；
+     两端仍允许被 hero 圆角切掉一点，留出「还在转」的感觉 */
+  width: min(720px, 58%);
+  height: 214px;
+  margin-right: 14px;
+  transform: scale(0.92);
+  transform-origin: 50% 50%;
+  -webkit-mask-image: linear-gradient(to right, #000 82%, transparent 100%);
+  mask-image: linear-gradient(to right, #000 82%, transparent 100%);
+  outline: none;
+  cursor: grab;
+  /* 竖向留给页面滚动，横向归墙自己翻 */
+  touch-action: pan-y;
+  user-select: none;
+}
+
+.disc-wall.is-drag { cursor: grabbing; }
+
+/* 正中下方那根小横条：滚的时候它是唯一不动的参照 */
+.disc-wall::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: calc(50% + 42px);
+  width: 20px;
+  height: 3px;
+  transform: translateX(-50%);
+  border-radius: 2px;
+  background: rgba(139, 124, 255, 0.85);
+  box-shadow: 0 0 14px rgba(139, 124, 255, 0.55);
+  pointer-events: none;
+}
+
+.disc-wall:focus-visible {
+  outline: 2px solid rgba(139, 124, 255, 0.55);
+  outline-offset: 8px;
+  border-radius: 12px;
+}
+
+.disc-tile {
+  position: absolute;
+  top: calc(50% - 18px);
+  left: 50%;
+  width: 116px;
+  height: 116px;
+  margin: -58px 0 0 -58px;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  /* 1px 实描边是关键：两张卡斜着叠在一起时，光靠投影分不出谁压谁 */
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.42), 0 16px 30px rgba(0, 0, 0, 0.46);
+  /* 转轴偏下：扇面像「靠」在架子上，而不是原地打转 */
+  transform-origin: 50% 64%;
+  will-change: transform;
+  /* 只补间透明度和描边；transform 由帧循环逐帧写，挂过渡会拖后腿 */
+  transition: opacity 0.22s linear, box-shadow 0.18s ease, border-color 0.18s ease;
+}
+
+.disc-tile.is-center {
+  border-color: rgba(139, 124, 255, 0.6);
+  box-shadow:
+    0 0 0 1px rgba(139, 124, 255, 0.3),
+    0 0 26px rgba(139, 124, 255, 0.18),
+    0 26px 52px rgba(0, 0, 0, 0.6);
+}
+
+.disc-readout {
+  position: absolute;
+  left: 50%;
+  bottom: 2px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  max-width: 92%;
+  font-size: 11.5px;
+  color: var(--text-2);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.disc-pos {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+  color: #b9aeff;
+  font-weight: 600;
+}
+
+.disc-name { overflow: hidden; text-overflow: ellipsis; }
+
+@media (max-width: 1180px) {
+  .disc-wall { width: min(460px, 48%); height: 180px; }
+  .disc-tile { width: 100px; height: 100px; margin: -50px 0 0 -50px; }
+}
+
+.hero-meta { flex: 1; min-width: 0; }
+
+
+/* ── 快捷行 ───────────────────────────── */
+.quick-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.quick {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 11px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg-1);
+  color: var(--text-2);
+  text-align: left;
+  transition: background 120ms, border-color 120ms, color 120ms;
+}
+.quick:hover { background: var(--bg-2); border-color: var(--line-2); color: var(--text); }
+
+.quick-mark {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  flex: none;
+  color: #fff;
+  background: linear-gradient(140deg, var(--accent), var(--accent-2));
+  opacity: 0.9;
+}
+
+.quick-mark.has-cover {
+  position: relative;
+  overflow: hidden;
+  padding: 0;
+  background: var(--bg-3);
+}
+.quick-mark.has-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.quick-mark-icon {
+  position: absolute;
+  right: 1px;
+  bottom: 1px;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 5px;
+  color: #fff;
+  background: rgba(8, 8, 12, 0.78);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.14);
+}
+
+.quick-roam-mark {
+  display: grid;
+  place-items: center;
+  color: rgba(255, 255, 255, 0.92);
+  opacity: 1;
+}
+
+
+.quick-roam-on {
+  border-color: rgba(139, 124, 255, 0.45);
+  background-image: linear-gradient(
+    100deg,
+    rgba(139, 124, 255, 0.16),
+    rgba(74, 211, 196, 0.1),
+    rgba(255, 108, 158, 0.14),
+    rgba(139, 124, 255, 0.16)
+  );
+  background-size: 220% 100%;
+  animation: roam-sheen 7s linear infinite;
+}
+
+@keyframes roam-sheen {
+  to { background-position: -200% 0; }
+}
+
+.quick-meta { display: grid; min-width: 0; flex: 1; }
+.quick-title { font-size: 13px; font-weight: 560; color: var(--text); }
+.quick-sub { font-size: 11.5px; color: var(--text-3); }
+
+/* ── 横排 ─────────────────────────────── */
+.shelf { margin-top: 32px; }
+
+.shelf-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+
+.shelf-empty { color: var(--text-3); font-size: 12.5px; padding: 14px 2px; }
+
+.shelf-head h2 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 640;
+  letter-spacing: -0.01em;
+}
+
+.shelf-more {
+  font-size: 12px;
+  color: var(--text-3);
+}
+.shelf-more:hover { color: var(--text-2); }
+
+.shelf-row {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.card {
+  min-width: 0;
+  cursor: pointer;
+}
+
+.card .cover {
+  width: 100% !important;
+  height: auto !important;
+  aspect-ratio: 1;
+}
+
+.card {
+  cursor: pointer;
+}
+
+.card-cover {
+  position: relative;
+}
+
+.card-play {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  color: #0b0b10;
+  background: #fff;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45);
+  opacity: 0;
+  transform: translateY(6px);
+  transition: opacity 0.18s, transform 0.18s;
+}
+
+.card:hover .card-play {
+  opacity: 1;
+  transform: none;
+}
+
+.card-title {
+  margin-top: 9px;
+  font-size: 13px;
+  font-weight: 560;
+  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.7);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.card-sub {
+  margin-top: 2px;
+  font-size: 11.5px;
+  color: var(--text-2);
+  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.7);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (max-width: 1180px) {
+  .shelf-row { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
+.cover-img { overflow: hidden; background: var(--bg-3); }
+.cover-img img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.quick-row[data-count="3"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }

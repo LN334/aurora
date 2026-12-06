@@ -1,0 +1,22 @@
+:root {
+  /* 表面：一层玻璃之外，内容全部实色，保证对比 */
+  --bg: #07070a;
+  --bg-1: #0f0f14;
+  --bg-2: #16161d;
+  --bg-3: #1d1d26;
+  --line: rgba(255, 255, 255, 0.07);
+  --line-2: rgba(255, 255, 255, 0.13);
+  --text: #f4f4f8;
+  --text-2: #a8a8b6;
+  --text-3: #6e6e7c;
+  --accent: #8b7cff;
+  --accent-soft: rgba(139, 124, 255, 0.16);
+  --accent-2: #4ad3c4;
+  --radius-sm: 8px;
+  --radius: 12px;
+  --radius-lg: 18px;
+  --font: "Segoe UI Variable Display", "Segoe UI", system-ui, "Microsoft YaHei", sans-serif;
+  --topbar-h: 48px;
+  --sidebar-w: 232px;
+  --playbar-h: 76px;
+}

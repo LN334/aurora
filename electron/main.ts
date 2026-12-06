@@ -1,0 +1,318 @@
+import { boot } from "./boot";
+import { app, BrowserWindow, ipcMain, shell } from "electron";
+import fs from "node:fs";
+import path from "node:path";
+import { registerAppProtocol, serveAppProtocol } from "./protocol";
+import { initWallpaperIpc, readConfig, scanDir, serveWallpaperProtocol, writeConfig } from "./wallpaper";
+import { createMainWindow } from "./window";
+import { callProvider } from "./providers";
+import { initProviderIpc } from "./providers/ipc";
+import { addLocalDirs, initLocalIpc } from "./local/ipc";
+import { serveMediaProtocol } from "./media/protocol";
+import { serveRemoteProtocol } from "./remote/protocol";
+import { initSettingsIpc } from "./settings-ipc";
+import { currentUpdateState, initUpdater } from "./updater";
+import { currentLyricWindow, initLyricWindow, openLyricWindow, setLyricLockedForShot } from "./lyric";
+
+// 与旧版 Aurora 的 productName 相同，默认会共用 %APPDATA%\aurora-player，
+// 两边的 settings.json、壁纸配置、缓存会互相覆盖。开发期必须先隔开。
+app.setPath("userData", path.join(app.getPath("appData"), "Aurora2"));
+
+boot("main-loaded");
+/** 桌面歌词窗要把播放命令转回主窗，所以这里留一份主窗引用。 */
+let mainWin: BrowserWindow | null = null;
+const isDev = process.argv.includes("--dev");
+const captureArg = process.argv.find((a) => a.startsWith("--capture="));
+const capturePath = captureArg?.slice("--capture=".length);
+
+// 必须在 app ready 之前声明协议特权。
+registerAppProtocol();
+
+ipcMain.on("win:minimize", (e) => BrowserWindow.fromWebContents(e.sender)?.minimize());
+ipcMain.on("win:toggle-maximize", (e) => {
+  const w = BrowserWindow.fromWebContents(e.sender);
+  if (!w) return;
+  if (w.isMaximized()) w.unmaximize();
+  else w.maximize();
+});
+ipcMain.on("win:close", (e) => BrowserWindow.fromWebContents(e.sender)?.close());
+ipcMain.on("win:toggle-fullscreen", (e) => {
+  const win = BrowserWindow.fromWebContents(e.sender);
+  if (win) win.setFullScreen(!win.isFullScreen());
+});
+
+async function captureAndExit(win: BrowserWindow, out: string) {
+  if (!win.webContents.isLoading()) {
+    await new Promise((r) => setTimeout(r, 400));
+  } else {
+    await new Promise<void>((r) => win.webContents.once("did-finish-load", () => r()));
+  }
+  win.show();
+  await new Promise((r) => setTimeout(r, 600));
+  const VIEW_LABEL: Record<string, string> = {
+    home: "现在",
+    rank: "排行榜",
+    liked: "我喜欢的",
+    recent: "最近播放",
+    playlists: "歌单",
+    albums: "专辑",
+    artists: "艺人",
+    local: "本机",
+    account: "账号",
+  };
+  const viewArg = process.argv.find((a) => a.startsWith("--view="));
+  const viewKey = viewArg ? viewArg.split("=")[1] : null;
+  if (viewKey && VIEW_LABEL[viewKey]) {
+    const label = VIEW_LABEL[viewKey];
+    await win.webContents.executeJavaScript(
+      "(()=>{const b=[...document.querySelectorAll('.side-item')].find(e=>e.textContent.trim().startsWith(" +
+        JSON.stringify(label) +
+        "));b&&b.click();})()",
+    );
+    await new Promise((r) => setTimeout(r, 600));
+  }
+  if (process.argv.includes("--settings")) {
+    await win.webContents.executeJavaScript(
+      "(()=>{const b=[...document.querySelectorAll('.sidebar-foot .side-item')].find(e=>e.textContent.trim().startsWith('设置'));b&&b.click();})()",
+    );
+    await new Promise((r) => setTimeout(r, 400));
+  }
+  const sectionArg = process.argv.find((a) => a.startsWith("--section="));
+  if (sectionArg) {
+    const key = sectionArg.slice("--section=".length);
+    await win.webContents.executeJavaScript(
+      "(()=>{const b=document.querySelector('.sidebar [data-section=" + JSON.stringify(key) + "]');b&&b.click();})()",
+    );
+    await new Promise((r) => setTimeout(r, 500));
+  }
+  // 调试用：往搜索框灌一个词，等真实结果回来再截屏
+  const searchArg = process.argv.find((a) => a.startsWith("--search="));
+  if (searchArg) {
+    const q = searchArg.slice("--search=".length);
+    await win.webContents.executeJavaScript(
+      "(()=>{const el=document.querySelector('.search input');if(!el)return 'no-input';" +
+        "const setter=Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype,'value').set;" +
+        "setter.call(el," + JSON.stringify(q) + ");" +
+        "el.dispatchEvent(new Event('input',{bubbles:true}));return 'ok';})()",
+    );
+    await new Promise((r) => setTimeout(r, 3000));
+  }
+
+  const clicks = process.argv.filter((a) => a.startsWith("--click="));
+  for (const c of clicks) {
+    const sel = c.slice("--click=".length);
+    // 元素可能要等真接口回来才出现（榜单 chip 就是），先等再点
+    for (let i = 0; i < 50; i += 1) {
+      const hit = await win.webContents.executeJavaScript(
+        "Boolean(document.querySelector(" + JSON.stringify(sel) + "))",
+      );
+      if (hit) break;
+      await new Promise((r) => setTimeout(r, 200));
+    }
+    await win.webContents.executeJavaScript(
+      "document.querySelector(" + JSON.stringify(sel) + ")?.click()",
+    );
+    await new Promise((r) => setTimeout(r, 600));
+  }
+  // 有些面板要等慢接口（账号态、榜单），给个显式等待而不是靠固定 600ms
+  const settleArg = process.argv.find((a) => a.startsWith("--settle="));
+  if (settleArg) {
+    await new Promise((r) => setTimeout(r, Number(settleArg.slice("--settle=".length)) || 0));
+  }
+
+  // 调试用：跑一段表达式，结果落盘（Windows 拿不到 stdout）
+  const evalArg =
+    process.argv.find((a) => a.startsWith("--eval=")) ??
+    process.argv.find((a) => a.startsWith("--eval-file="));
+  if (evalArg) {
+    const code = evalArg.startsWith("--eval-file=")
+      ? fs.readFileSync(evalArg.slice("--eval-file=".length), "utf8")
+      : evalArg.slice("--eval=".length);
+    let value: unknown;
+    try {
+      value = await win.webContents.executeJavaScript(code, true);
+    } catch (err) {
+      value = { error: String(err) };
+    }
+    fs.mkdirSync("shots", { recursive: true });
+    fs.writeFileSync("shots/eval.json", JSON.stringify(value, null, 2), "utf8");
+  }
+
+  const scrollArg = process.argv.find((a) => a.startsWith("--scroll="));
+  if (scrollArg) {
+    const top = Number(scrollArg.split("=")[1]) || 0;
+    await win.webContents.executeJavaScript(
+      "(()=>{const m=document.querySelector('.main');if(m)m.scrollTop=" + top + ";})()",
+    );
+    await new Promise((r) => setTimeout(r, 350));
+  }
+  // 调试用：等某个元素出现（真接口回来前截屏只会拍到「正在取榜…」）
+  const awaitArg = process.argv.find((a) => a.startsWith("--await="));
+  if (awaitArg) {
+    const sel = awaitArg.slice("--await=".length);
+    for (let i = 0; i < 50; i += 1) {
+      const hit = await win.webContents.executeJavaScript(
+        "Boolean(document.querySelector(" + JSON.stringify(sel) + "))",
+      );
+      if (hit) break;
+      await new Promise((r) => setTimeout(r, 200));
+    }
+    await new Promise((r) => setTimeout(r, 300));
+  }
+  // 调试用：等页面里的图片全部落地（真封面要下几十张，固定等待会拍到灰块）
+  if (process.argv.includes("--wait-images")) {
+    for (let i = 0; i < 60; i += 1) {
+      const pending = await win.webContents.executeJavaScript(
+        "(()=>[...document.images].filter((im)=>!im.complete||im.naturalWidth===0).length)()",
+      );
+      if (pending === 0) break;
+      await new Promise((r) => setTimeout(r, 200));
+    }
+    await new Promise((r) => setTimeout(r, 200));
+  }
+  if (process.argv.includes("--probe")) {
+    const probe = await win.webContents.executeJavaScript(
+      "(()=>{const r=(s)=>{const e=document.querySelector(s);if(!e)return null;const b=e.getBoundingClientRect();return {x:Math.round(b.x),y:Math.round(b.y),w:Math.round(b.width),h:Math.round(b.height)}};const img=document.querySelector('.wp-tile img');return JSON.stringify({iw:innerWidth,ih:innerHeight,dpr:devicePixelRatio,sidebar:r('.sidebar'),page:r('.page'),row:r('.shelf-row'),aurora:!!window.aurora,wp:!!window.aurora?.wallpaper,imgSrc:img?.getAttribute('src')??null,tiles:document.querySelectorAll('.wp-tile').length,urlFor:window.aurora?.wallpaper?.urlFor?.('x')??null})})()",
+    );
+    console.log("[probe] " + probe);
+  }
+  // 调试用：截桌面歌词窗（它是独立窗口，主窗的 capturePage 拍不到）。
+  /* 调试用：把 updater 当前状态写盘（打包版才不是 disabled）。 */
+  const updateStatePath = process.argv.find((a) => a.startsWith("--update-state="))?.slice("--update-state=".length);
+  if (updateStatePath) {
+    await new Promise((r) => setTimeout(r, 4200));
+    fs.writeFileSync(updateStatePath, JSON.stringify(currentUpdateState()));
+  }
+
+  /* 调试用：主窗进/退全屏，记录歌词窗是否跟着藏起来。 */
+  const lyricFs = process.argv.find((a) => a.startsWith("--lyric-fs="))?.slice("--lyric-fs=".length);
+  if (lyricFs) {
+    openLyricWindow();
+    await new Promise((r) => setTimeout(r, 1400));
+    const before = currentLyricWindow()?.isVisible() ?? false;
+    const listeners = win.listenerCount("enter-full-screen");
+    win.setFullScreen(true);
+    await new Promise((r) => setTimeout(r, 900));
+    const during = currentLyricWindow()?.isVisible() ?? false;
+    const fsDuring = win.isFullScreen();
+    await new Promise((r) => setTimeout(r, 900));
+    const during2 = currentLyricWindow()?.isVisible() ?? false;
+    win.setFullScreen(false);
+    await new Promise((r) => setTimeout(r, 1400));
+    const after = currentLyricWindow()?.isVisible() ?? false;
+    fs.writeFileSync(lyricFs, JSON.stringify({ before, during, during2, after, fsDuring, listeners }));
+  }
+
+  /* 调试用：把歌词窗挪到指定位置，触发 moved 事件，验证位置记忆。 */
+  const lyricMove = process.argv.find((a) => a.startsWith("--lyric-move="))?.slice("--lyric-move=".length);
+  if (lyricMove) {
+    const [mx, my] = lyricMove.split(",").map(Number);
+    if (Number.isFinite(mx) && Number.isFinite(my)) {
+      openLyricWindow();
+      await new Promise((r) => setTimeout(r, 900));
+      currentLyricWindow()?.setPosition(Math.round(mx), Math.round(my));
+      await new Promise((r) => setTimeout(r, 700));
+    }
+  }
+
+  const lyricShot = process.argv.find((a) => a.startsWith("--lyric-shot="))?.slice("--lyric-shot=".length);
+  if (lyricShot) {
+    openLyricWindow();
+    await new Promise((r) => setTimeout(r, 2200));
+    if (!process.argv.includes("--lyric-locked")) setLyricLockedForShot(false);
+    await new Promise((r) => setTimeout(r, 400));
+    const lw = currentLyricWindow();
+    if (lw) {
+      const png = await lw.webContents.capturePage();
+      fs.writeFileSync(lyricShot, png.toPNG());
+      fs.mkdirSync("shots", { recursive: true });
+      fs.writeFileSync("shots/lyric-bounds.json", JSON.stringify(lw.getBounds()));
+    }
+  }
+
+  // 调试用：先截一张「早」的，等一段时间再截 --capture 那张，用来证明动画在动。
+  const shot2 = process.argv.find((a) => a.startsWith("--shot2="))?.slice("--shot2=".length);
+  if (shot2) {
+    const after = Number(process.argv.find((a) => a.startsWith("--shot2-after="))?.split("=")[1]) || 2500;
+    await new Promise((r) => setTimeout(r, after));
+    fs.mkdirSync("shots", { recursive: true });
+    fs.writeFileSync(shot2, (await win.webContents.capturePage()).toPNG());
+  }
+  const img = await win.webContents.capturePage();
+  fs.writeFileSync(out, img.toPNG());
+  app.exit(0);
+}
+
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+} else {
+  app.on("second-instance", () => {
+    const win = BrowserWindow.getAllWindows()[0];
+    if (!win) return;
+    if (win.isMinimized()) win.restore();
+    win.focus();
+  });
+
+  app.whenReady().then(async () => {
+    boot("ready");
+    serveAppProtocol();
+    boot("app-protocol-ready");
+    // 调试用：把指定目录挂进壁纸库并选中第一张，省得每回手动点。
+    const wpdir = process.argv.find((a) => a.startsWith("--wpdir="))?.slice("--wpdir=".length);
+    if (wpdir) {
+      const config = readConfig();
+      const dirs = config.dirs.includes(wpdir) ? config.dirs : [...config.dirs, wpdir];
+      const first = scanDir(wpdir)[0];
+      writeConfig({ ...config, dirs, activeId: first?.id ?? config.activeId });
+    }
+    // 调试用：把指定目录直接挂进本机库（跳过文件选择框）。
+    const localDir = process.argv.find((a) => a.startsWith("--local-dir="))?.slice("--local-dir=".length);
+    if (localDir) {
+      await addLocalDirs([localDir]).catch(() => undefined);
+    }
+    serveWallpaperProtocol();
+    serveMediaProtocol();
+    serveRemoteProtocol();
+    initWallpaperIpc();
+    initLocalIpc();
+    initProviderIpc();
+    initSettingsIpc();
+    initUpdater();
+    initLyricWindow(() => mainWin);
+    // 关于页要能把自己的数据目录打开，用户才好清缓存/备份
+    ipcMain.handle("app:openUserData", () => shell.openPath(app.getPath("userData")));
+    ipcMain.handle("app:openExternal", (_e, url: unknown) => {
+      if (typeof url === "string" && /^https:\/\//.test(url)) void shell.openExternal(url);
+    });
+
+    // 调试用：在主进程里直接调一次 provider，结果写文件后退出。
+    // Windows 下 stdout 常拿不到，所以落盘。
+    const providerTest = process.argv.find((a) => a.startsWith("--provider-test="))?.slice("--provider-test=".length);
+    if (providerTest) {
+      const [provider, method, ...rest] = providerTest.split(",");
+      const result = await callProvider(provider as never, method, rest);
+      fs.mkdirSync("shots", { recursive: true });
+      fs.writeFileSync(
+        "shots/provider-test.json",
+        JSON.stringify(result, null, 2),
+        "utf8",
+      );
+      app.exit(0);
+      return;
+    }
+    boot("creating-window");
+    const win = createMainWindow(isDev);
+    mainWin = win;
+    boot("window-created");
+    win.webContents.on("did-fail-load", (_e, code, desc, url) => boot("did-fail-load " + code + " " + desc + " " + url));
+    win.webContents.on("render-process-gone", (_e, d) => boot("render-gone " + JSON.stringify(d)));
+    if (capturePath) void captureAndExit(win, capturePath);
+    app.on("activate", () => {
+      if (BrowserWindow.getAllWindows().length === 0) mainWin = createMainWindow(isDev);
+    });
+  });
+
+  app.on("window-all-closed", () => {
+    if (process.platform !== "darwin") app.quit();
+  });
+}

@@ -1,0 +1,60 @@
+import { useEffect } from "react";
+import { usePlayer } from "./store";
+import { useSettings } from "../settings/store";
+
+/** 焦点在输入框里时，所有快捷键都让位（不然空格打不出来）。 */
+function typing(target: EventTarget | null): boolean {
+  const el = target as HTMLElement | null;
+  if (!el) return false;
+  const tag = el.tagName;
+  return tag === "INPUT" || tag === "TEXTAREA" || el.isContentEditable;
+}
+
+const clamp = (n: number) => Math.min(1, Math.max(0, n));
+
+/**
+ * 全局播放快捷键。桌面播放器没这个会显得很「网页」：
+ * 空格暂停、左右切歌、上下调音量、L 红心、M 静音。
+ */
+export function useHotkeys(): void {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (typing(e.target) || e.metaKey || e.ctrlKey || e.altKey) return;
+      const p = usePlayer.getState();
+      const settings = useSettings.getState();
+
+      switch (e.code) {
+        case "Space":
+          e.preventDefault();
+          p.toggle();
+          break;
+        case "ArrowRight":
+          e.preventDefault();
+          p.next();
+          break;
+        case "ArrowLeft":
+          e.preventDefault();
+          p.prev();
+          break;
+        case "ArrowUp":
+          e.preventDefault();
+          settings.patch({ volume: clamp(settings.value.volume + 0.05) });
+          break;
+        case "ArrowDown":
+          e.preventDefault();
+          settings.patch({ volume: clamp(settings.value.volume - 0.05) });
+          break;
+        case "KeyL":
+          p.like(p.track);
+          break;
+        case "KeyM":
+          p.toggleMute();
+          break;
+        default:
+          break;
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+}

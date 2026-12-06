@@ -1,0 +1,79 @@
+export type SourceId = "netease" | "qq" | "kugou" | "qishui" | "local";
+
+export const SOURCE_LABEL: Record<SourceId, string> = {
+  netease: "网易云",
+  qq: "QQ音乐",
+  kugou: "酷狗",
+  qishui: "汽水",
+  local: "本机",
+};
+
+/** 各家品牌色。来源徽章只用它画一个小圆点，不整块染色。 */
+export const SOURCE_COLOR: Record<SourceId, string> = {
+  netease: "#e8493c",
+  qq: "#2ec27e",
+  kugou: "#2f9bf0",
+  qishui: "#ff4d6d",
+  local: "#8b8b99",
+};
+
+export type Track = {
+  id: string;
+  title: string;
+  artist: string;
+  album: string;
+  duration: number;
+  source: SourceId;
+  /** 真实封面（在线平台）；没有时用 Cover 的渐变占位 */
+  cover?: string | null;
+  /** 第一艺人的平台 id，行内点歌手名跳转用 */
+  artistId?: string | null;
+  /** 专辑的平台 id，行内点专辑名跳转用 */
+  albumId?: string | null;
+  /** 平台内的原始 id，合并时不需要，取流时才用 */
+  nativeId?: string;
+  /** 合并后覆盖到的平台；单平台时就是 [source] */
+  sources?: SourceId[];
+  /** 每个平台的原始 id，播的时候按音源优先级挑一个取流 */
+  alts?: { provider: SourceId; nativeId: string }[];
+};
+
+export type Playlist = {
+  sources?: SourceId[];
+  id: string;
+  name: string;
+  creator: string;
+  count: number;
+  source: SourceId;
+  cover?: string | null;
+  owned?: boolean;
+};
+
+export type Album = {
+  sources?: SourceId[];
+  id: string;
+  name: string;
+  artist: string;
+  year?: number;
+  source: SourceId;
+  cover?: string | null;
+  songCount?: number;
+};
+
+export type Artist = {
+  sources?: SourceId[];
+  id: string;
+  name: string;
+  /** 歌曲数 */
+  count: number;
+  source: SourceId;
+  cover?: string | null;
+  albumCount?: number;
+  briefDesc?: string;
+};
+
+export function fmtDuration(sec: number): string {
+  const m = Math.floor(sec / 60);
+  const s = Math.floor(sec % 60);
+  return m + ":" + String(s).padStart(2, "0");
+}

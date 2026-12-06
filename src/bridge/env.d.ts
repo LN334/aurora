@@ -1,0 +1,253 @@
+export {};
+
+export type NeteaseQuality =
+  | "standard"
+  | "higher"
+  | "exhigh"
+  | "lossless"
+  | "hires"
+  | "jyeffect"
+  | "sky"
+  | "jymaster";
+
+export type AppSettings = {
+  quality: NeteaseQuality;
+  volume: number;
+  rememberPosition: boolean;
+  crossfade: boolean;
+  providerOrder: string[];
+  reduceMotion: boolean;
+  enabledProviders: string[];
+  onboarded: boolean;
+  /** 均衡器开关与 10 段增益（dB）。 */
+  eqEnabled: boolean;
+  eqGains: number[];
+  eqPreset: string;
+};
+
+export type ProviderId = "netease" | "qq" | "kugou" | "qishui" | "local";
+
+export type ProviderTrack = {
+  id: string;
+  provider: ProviderId;
+  nativeId: string;
+  title: string;
+  artists: string[];
+  album: string;
+  albumId: string | null;
+  duration: number;
+  cover: string | null;
+  fee: number;
+  artistId: string | null;
+};
+
+export type ProviderCover = string | null;
+
+export type ProviderAlbum = {
+  id: string;
+  provider: ProviderId;
+  nativeId: string;
+  name: string;
+  artist: string;
+  cover: ProviderCover;
+  year?: number;
+  songCount?: number;
+};
+
+export type ProviderArtist = {
+  id: string;
+  provider: ProviderId;
+  nativeId: string;
+  name: string;
+  cover: ProviderCover;
+  albumCount?: number;
+  songCount?: number;
+  briefDesc?: string;
+};
+
+export type ProviderPlaylist = {
+  id: string;
+  provider: ProviderId;
+  nativeId: string;
+  name: string;
+  creator: string;
+  cover: ProviderCover;
+  count: number;
+  owned: boolean;
+};
+
+export type ProviderSearch = {
+  songs: ProviderTrack[];
+  albums: ProviderAlbum[];
+  artists: ProviderArtist[];
+};
+
+export type ProviderResult<T> =
+  | { ok: true; data: T }
+  | { ok: false; code: string; message: string };
+
+export type ProviderInfo = {
+  id: ProviderId;
+  label: string;
+  accent: string;
+  capabilities: string[];
+  /** 用户有没有启用它；没启用时不参与搜索、榜单、推荐与取流。 */
+  enabled: boolean;
+};
+
+export type ProviderAccount = {
+  provider: ProviderId;
+  loggedIn: boolean;
+  nickname: string | null;
+  avatar: string | null;
+  vip: boolean;
+  level: number;
+};
+
+export type ProviderQrSession = {
+  key: string;
+  image: string;
+  url: string;
+};
+
+export type ProviderQrStatus = "waiting" | "scanned" | "confirmed" | "expired" | "failed";
+
+export type ProviderQrPoll = {
+  status: ProviderQrStatus;
+  message?: string;
+};
+
+export type WallpaperKind = "image" | "video" | "web" | "scene";
+
+export type WallpaperItem = {
+  id: string;
+  name: string;
+  kind: WallpaperKind;
+  size: number;
+  origin: "dir" | "we";
+  previewId: string | null;
+  entryId: string | null;
+  pkgId: string | null;
+};
+
+export type WallpaperConfig = {
+  dirs: string[];
+  activeId: string | null;
+  dim: number;
+  blur: number;
+};
+
+export type WallpaperState = {
+  config: WallpaperConfig;
+  items: WallpaperItem[];
+};
+
+/** 本机库：主进程扫描出来的曲目，路径同时是播放身份。 */
+export type LocalTrackWire = {
+  path: string;
+  title: string;
+  artist: string;
+  album: string;
+  duration: number;
+  dir: string;
+  cover?: string;
+};
+
+export type LocalLibraryWire = {
+  dirs: string[];
+  tracks: LocalTrackWire[];
+};
+
+export interface LyricSnapshotWire {
+  lines: { t: number; text: string }[];
+  title: string;
+  artist: string;
+  duration: number;
+  accent: string;
+}
+export interface LyricClockWire {
+  position: number;
+  playing: boolean;
+}
+export interface LyricStatusWire {
+  open: boolean;
+  locked: boolean;
+}
+export type UpdateState =
+  | { status: "idle" }
+  | { status: "disabled"; reason: string }
+  | { status: "checking" }
+  | { status: "available"; version: string; notes: string | null }
+  | { status: "latest"; version: string }
+  | { status: "downloading"; percent: number; transferred: number; total: number; bps: number }
+  | { status: "ready"; version: string }
+  | { status: "error"; message: string };
+
+declare global {
+  interface Window {
+    aurora?: {
+      platform: string;
+      versions: { electron: string; chrome: string; node: string };
+      window: {
+        minimize: () => void;
+        toggleMaximize: () => void;
+        close: () => void;
+        toggleFullscreen: () => void;
+      };
+      lyric: {
+        toggle: () => Promise<boolean>;
+        state: () => Promise<LyricStatusWire>;
+        setLocked: (locked: boolean) => Promise<boolean>;
+        close: () => void;
+        push: (snapshot: LyricSnapshotWire) => void;
+        clock: (clock: LyricClockWire) => void;
+        hitArea: (rect: { x: number; y: number; width: number; height: number } | null) => void;
+        toolbarArea: (rect: { x: number; y: number; width: number; height: number } | null) => void;
+        command: (name: "toggle" | "next" | "prev") => void;
+        snapshot: () => Promise<LyricSnapshotWire | null>;
+        onSnapshot: (cb: (snapshot: LyricSnapshotWire) => void) => () => void;
+        onClock: (cb: (clock: LyricClockWire) => void) => () => void;
+        onHover: (cb: (hovering: boolean) => void) => () => void;
+        onStatus: (cb: (status: LyricStatusWire) => void) => () => void;
+        onCommand: (cb: (name: string) => void) => () => void;
+      };
+      wallpaper: {
+        state: () => Promise<WallpaperState>;
+        refresh: () => Promise<WallpaperState>;
+        addDir: () => Promise<WallpaperState>;
+        removeDir: (dir: string) => Promise<WallpaperState>;
+        setActive: (id: string | null) => Promise<WallpaperState>;
+        setStyle: (style: { dim?: number; blur?: number }) => Promise<WallpaperState>;
+        reveal: (id: string) => Promise<boolean>;
+        urlFor: (id: string) => string;
+      };
+      local: {
+        state: () => Promise<LocalLibraryWire>;
+        addDir: () => Promise<LocalLibraryWire>;
+        removeDir: (dir: string) => Promise<LocalLibraryWire>;
+        rescan: () => Promise<LocalLibraryWire>;
+        reveal: (file: string) => Promise<void>;
+      };
+      provider: {
+        caps: () => Promise<ProviderInfo[]>;
+        call: <T>(id: string, method: string, args?: unknown[]) => Promise<ProviderResult<T>>;
+      };
+      settings: {
+        get: () => Promise<AppSettings>;
+        patch: (patch: Partial<AppSettings>) => Promise<AppSettings>;
+      };
+      updater: {
+        get: () => Promise<UpdateState>;
+        check: () => Promise<UpdateState>;
+        download: () => Promise<UpdateState>;
+        install: () => Promise<boolean>;
+        onState: (cb: (state: UpdateState) => void) => () => void;
+      };
+      app: {
+        openUserData: () => Promise<string>;
+        openExternal: (url: string) => Promise<void>;
+        version: () => Promise<string>;
+      };
+    };
+  }
+}
