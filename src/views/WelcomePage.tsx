@@ -19,6 +19,7 @@ const PLATFORMS: Choice[] = [
   { id: "qq", name: "QQ 音乐", desc: "搜索 · 播放 · 榜单", color: "#2ec27e" },
   { id: "kugou", name: "酷狗音乐", desc: "搜索 · 播放 · 榜单", color: "#2f9bf0" },
   { id: "qishui", name: "汽水音乐", desc: "搜索 · 播放 · 推荐", color: "#ff4d6d" },
+  { id: "bilibili", name: "B 站", desc: "搜索 · 播放", color: "#fb7299" },
 ];
 
 export function WelcomePage() {

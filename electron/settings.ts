@@ -44,14 +44,14 @@ export interface AppSettings {
 }
 
 /** 认识的平台 id，渲染层送来的其余值一律丢掉。 */
-const PROVIDER_IDS: readonly string[] = ["netease", "qq", "kugou", "qishui", "local"];
+const PROVIDER_IDS: readonly string[] = ["netease", "qq", "kugou", "qishui", "bilibili", "local"];
 
 const DEFAULTS: AppSettings = {
   quality: "exhigh",
   volume: 0.8,
   rememberPosition: true,
   crossfade: false,
-  providerOrder: ["netease", "qq", "kugou", "qishui", "local"],
+  providerOrder: ["netease", "qq", "kugou", "qishui", "bilibili", "local"],
   reduceMotion: false,
   /* 一开始什么都不推流，让用户第一次启动自己挑。本机是本地文件、不算平台，不在这张表里。 */
   enabledProviders: [],

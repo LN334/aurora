@@ -1,10 +1,11 @@
-export type SourceId = "netease" | "qq" | "kugou" | "qishui" | "local";
+export type SourceId = "netease" | "qq" | "kugou" | "qishui" | "bilibili" | "local";
 
 export const SOURCE_LABEL: Record<SourceId, string> = {
   netease: "网易云",
   qq: "QQ音乐",
   kugou: "酷狗",
   qishui: "汽水",
+  bilibili: "B 站",
   local: "本机",
 };
 
@@ -14,6 +15,7 @@ export const SOURCE_COLOR: Record<SourceId, string> = {
   qq: "#2ec27e",
   kugou: "#2f9bf0",
   qishui: "#ff4d6d",
+  bilibili: "#fb7299",
   local: "#8b8b99",
 };
 

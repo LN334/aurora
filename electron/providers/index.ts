@@ -3,6 +3,7 @@ import { neteaseProvider } from "./netease";
 import { qishuiProvider } from "./qishui";
 import { kugouProvider } from "./kugou";
 import { qqProvider } from "./qq";
+import { bilibiliProvider } from "./bilibili";
 import { localProvider } from "./local";
 
 /**
@@ -12,6 +13,7 @@ registerProvider(neteaseProvider);
 registerProvider(qishuiProvider);
 registerProvider(qqProvider);
 registerProvider(kugouProvider);
+registerProvider(bilibiliProvider);
 registerProvider(localProvider);
 
 export { callProvider, hasCapability, providerInfos } from "./registry";

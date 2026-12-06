@@ -15,7 +15,7 @@ import type { CommentPage, CommentWriteResult } from "../comments";
  * 与旧仓 netease/types.ts ↔ src/env.d.ts 的做法一致。
  */
 
-export type ProviderId = "netease" | "qq" | "kugou" | "qishui" | "local";
+export type ProviderId = "netease" | "qq" | "kugou" | "qishui" | "bilibili" | "local";
 
 export interface Track {
   /** `${provider}:${nativeId}`，跨平台唯一。 */
@@ -182,6 +182,17 @@ export type Result<T> =
  * 方法可缺省：缺省即「这家做不到」，由 registry 统一回 `unsupported`，
  * adapter 里不必为每个没有的方法写一行 throw。
  */
+/**
+ * 取流时的补充线索。
+ *
+ * 酷狗/QQ 的取流要 hash 或 songmid，而这两样只出现在搜索返回里。播放历史只
+ * 记 `provider:nativeId`，重装后本地索引为空，就需要靠歌名+歌手回查一次。
+ */
+export interface StreamMeta {
+  title?: string;
+  artist?: string;
+}
+
 export interface Provider {
   readonly id: ProviderId;
   readonly label: string;
@@ -195,7 +206,7 @@ export interface Provider {
     /** 只取某一类结果；不给就是歌曲。 */
     type?: "song" | "album" | "artist",
   ): Promise<SearchResult>;
-  stream?(nativeId: string): Promise<Stream>;
+  stream?(nativeId: string, meta?: StreamMeta): Promise<Stream>;
   lyrics?(nativeId: string): Promise<Lyrics>;
   myPlaylists?(): Promise<Playlist[]>;
   playlistTracks?(nativeId: string): Promise<Track[]>;

@@ -6,7 +6,7 @@ const FALLBACK: AppSettings = {
   volume: 0.8,
   rememberPosition: true,
   crossfade: false,
-  providerOrder: ["netease", "qq", "kugou", "qishui", "local"],
+  providerOrder: ["netease", "qq", "kugou", "qishui", "bilibili", "local"],
   reduceMotion: false,
   enabledProviders: [],
   onboarded: false,

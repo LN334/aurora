@@ -98,11 +98,11 @@ export const kugouProvider: Provider = {
     return { songs: tracks, albums: [], artists: [] };
   },
 
-  async stream(nativeId): Promise<Stream> {
+  async stream(nativeId, meta): Promise<Stream> {
     const key = cacheKey("kugou", nativeId);
     const hit = await cachedUrl(key);
     if (hit) return { url: hit, bitrate: 0, level: "缓存", trial: false, expiresAt: null };
-    const result = await kugouStreamUrl(Number(nativeId), kugouQuality());
+    const result = await kugouStreamUrl(Number(nativeId), kugouQuality(), meta);
     if (!result.ok) throw new Error(result.message ?? FAILURE_TEXT[result.reason] ?? "酷狗取流失败");
     warmCache(key, result.url);
     return {

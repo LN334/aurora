@@ -3,13 +3,13 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createQishuiApi, createQishuiDeviceId, isQishuiDeviceId } from "qishui-music-api";
 import type { QishuiApi, QishuiSession } from "qishui-music-api";
-import { write as writeLog } from "../startup-log";
+import { logLine } from "../app-log";
 import { loadSettings } from "../settings";
 import { cacheKey, cachedUrl, warmCache } from "../cache/warm";
 import { albumsFromTracks, artistsFromTracks } from "./derive";
 import { trackId, type Album, type Artist, type Lyrics, type Playlist, type Provider, type Stream, type Track } from "./types";
 
-const log = (text: string) => writeLog("[qishui] " + text);
+const log = (text: string) => logLine("qishui", text);
 
 /* ── 会话：设备 id 与登录态都要跨次启动 ─────────────────── */
 
@@ -189,12 +189,20 @@ export const qishuiProvider: Provider = {
     if (hit) return { url: hit, bitrate: 0, level: "缓存", trial: false, expiresAt: null };
     const r = await api().request("audio", { id: nativeId, quality: qishuiQuality() });
     if (!r.ok) {
-      /* 未登录时上游不给播放地址，这不是「歌不存在」，要把原因说清楚 */
-      throw new Error(
-        r.error.code === "not-playable"
-          ? "汽水的播放地址需要登录后才给，去「账号」页扫码登录一次"
-          : r.error.message,
-      );
+      /*
+       * not-playable 有两种来源：真的未登录，或上游 /media/mget/ 没下发播放信息。
+       * 一律说「去登录」会把「登录了但上游没给」也报成登录问题，所以先看登录态。
+       */
+      if (r.error.code === "not-playable") {
+        const status = await api().request("login_status", {});
+        const signedIn = status.ok && Boolean(status.data);
+        throw new Error(
+          signedIn
+            ? "汽水未返回该曲的播放信息，请稍后重试"
+            : "汽水的播放地址需要登录后才给，去「账号」页扫码登录一次",
+        );
+      }
+      throw new Error(r.error.message);
     }
     const data = rec(r.data);
     warmCache(key, str(data.url));

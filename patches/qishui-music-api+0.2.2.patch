@@ -1,0 +1,78 @@
+diff --git a/node_modules/qishui-music-api/src/api.cjs b/node_modules/qishui-music-api/src/api.cjs
+index 1a35708..ff574c9 100644
+--- a/node_modules/qishui-music-api/src/api.cjs
++++ b/node_modules/qishui-music-api/src/api.cjs
+@@ -64,7 +64,7 @@ function createQishuiApi(options) {
+                     case 'lyrics': data = (await catalog.track(p.id)).display_info?.lyric_info || {}; break;
+                     case 'audio': {
+                         if (!['standard', 'high', 'lossless', 'hires'].includes(raw.quality)) throw new QishuiError('invalid-response', 'Invalid Qishui audio quality');
+-                        data = await resolveAudio(client, await catalog.track(p.id), raw.quality);
++                        data = await resolveAudio(client, await catalog.track(p.id, { withPlayer: true }), raw.quality);
+                         break;
+                     }
+                     case 'playlist_detail': case 'playlist_tracks':
+diff --git a/node_modules/qishui-music-api/src/catalog.cjs b/node_modules/qishui-music-api/src/catalog.cjs
+index 82a7ce3..961eab1 100644
+--- a/node_modules/qishui-music-api/src/catalog.cjs
++++ b/node_modules/qishui-music-api/src/catalog.cjs
+@@ -35,6 +35,41 @@ async function search(platform, query, type, limit, offset) {
+     }
+     return { items: type === 'track' ? items.map(publicTrack) : items, hasMore: more && items.length > 0, nextOffset: offset + items.length };
+ }
++// 车机的 /media/mget/ 已不再下发 player_info（2026-12 实测：track_entity 只剩
++// base_info/commerce_info/display_info/media_state/media_stats/risk_info 等），而播放
++// 地址只能从 player_info 里取。搜索结果里同一个 track 仍带它，所以播放时缺了就按
++// 歌名补搜一次、按 id 精确取回；补搜失败不改写失败原因。
++const playerCache = new Map();
++const PLAYER_TTL_MS = 10 * 60 * 1000;
++const PLAYER_MISS_MS = 30 * 1000;
++async function playerInfoOf(platform, track) {
++    const id = String(track?.base_info?.id || track?.id || '');
++    if (!id) return null;
++    const hit = playerCache.get(id);
++    if (hit && hit.until > Date.now()) return hit.player;
++    playerCache.delete(id);
++    let player = null;
++    const name = track?.base_info?.name;
++    if (typeof name === 'string' && name) {
++        try {
++            const searchId = randomUUID();
++            const data = await platform('/search/', { q: name, cursor: '0', search_id: searchId, from_search_id: searchId,
++                search_method: 'input', search_type: 'track', search_scene: 'normal', scene_name: 'search', ab_param: '', last_viewed_media: {} });
++            const groups = Array.isArray(data.result_groups) ? data.result_groups : [];
++            const group = groups.find(value => value.id === 'tracks') || groups[0];
++            for (const row of Array.isArray(group?.data) ? group.data : []) {
++                const entity = row?.entity?.track;
++                if (entity && String(entity.base_info?.id || entity.id) === id && entity.player_info) { player = entity.player_info; break; }
++            }
++        } catch {
++            // 补搜失败保持原错误：调用方读到的仍是缺少播放信息。
++        }
++    }
++    const expireAt = Number(player?.full?.video_model_info?.expire_at || 0) * 1000;
++    playerCache.set(id, { player, until: player ? Math.min(expireAt ? expireAt - 90000 : Infinity, Date.now() + PLAYER_TTL_MS) : Date.now() + PLAYER_MISS_MS });
++    while (playerCache.size > 200) playerCache.delete(playerCache.keys().next().value);
++    return player;
++}
+ // Playlist cursors are not row numbers, so an offset is reached by walking from the beginning.
+ // `marks` (optional) remembers the cursor found after each row count so the next page can resume there.
+ async function playlistPage(platform, id, ownerId, limit, offset, marks) {
+@@ -111,11 +146,16 @@ function createCatalog({ platform, sessions }, { now } = {}) {
+         forgetPlaylist: id => cursors.forget(id),
+         search: ({ query, limit, offset }) => search(platform, query, 'track', limit, offset),
+         search_playlists: ({ query, limit, offset }) => search(platform, query, 'playlist', limit, offset),
+-        async track(id) {
++        async track(id, { withPlayer = false } = {}) {
+             const data = await platform('/media/mget/', { media_list: [{ id, type: 'track' }], card_context: {} });
+             const media = array(data.media_list, 'media list').find(item => String(item.media_id || item.track_entity?.base_info?.id) === id);
+             if (!media?.track_entity) throw new QishuiError('not-playable', 'Qishui did not return the track');
+-            return media.track_entity;
++            const track = media.track_entity;
++            if (withPlayer && !track.player_info) {
++                const player = await playerInfoOf(platform, track);
++                if (player) return { ...track, player_info: player };
++            }
++            return track;
+         },
+         async playlist_tracks({ id, ownerId, limit, offset }) {
+             try { return await playlistPage(platform, id, ownerId, limit, offset, cursors.get(id, ownerId)); }

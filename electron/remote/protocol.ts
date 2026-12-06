@@ -1,5 +1,6 @@
 import { net, protocol } from "electron";
 import { isIP } from "node:net";
+import { upstreamHeaders } from "../pure/remote-headers";
 
 /**
  * 在线音源的本地代理。
@@ -80,7 +81,7 @@ export function serveRemoteProtocol(): void {
       });
     }
 
-    const headers: Record<string, string> = {};
+    const headers: Record<string, string> = upstreamHeaders(target);
     const range = request.headers.get("range");
     if (range) headers.range = range;
 

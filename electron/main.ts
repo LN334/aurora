@@ -306,7 +306,18 @@ async function captureAndExit(win: BrowserWindow, out: string) {
   app.exit(0);
 }
 
-if (!app.requestSingleInstanceLock()) {
+/**
+ * 调试参数跳过单实例锁。
+ *
+ * 这些分支只在 argv 带了调试开关时执行（主进程直调一次就 exit），但锁设在
+ * argv 判断之前：桌面上留着一个没关的实例时，调试永远只会静默退出一次。跳过
+ * 锁的只有这两个开关，正常启动仍然单实例。
+ */
+const debugRun =
+  process.argv.includes("--no-single-instance") ||
+  process.argv.some((arg) => arg.startsWith("--provider-test=") || arg.startsWith("--qr-flow="));
+
+if (!debugRun && !app.requestSingleInstanceLock()) {
   app.quit();
 } else {
   app.on("second-instance", () => {
@@ -369,7 +380,15 @@ if (!app.requestSingleInstanceLock()) {
     const providerTest = process.argv.find((a) => a.startsWith("--provider-test="))?.slice("--provider-test=".length);
     if (providerTest) {
       const [provider, method, ...rest] = providerTest.split(",");
-      const result = await callProvider(provider as never, method, rest);
+      // 参数里出现合法 JSON 就当作对象/数组传下去：取流要 meta，命令行只能给字符串。
+      const args = rest.map((arg) => {
+        try {
+          return JSON.parse(arg) as unknown;
+        } catch {
+          return arg;
+        }
+      });
+      const result = await callProvider(provider as never, method, args);
       fs.mkdirSync("shots", { recursive: true });
       fs.writeFileSync(
         "shots/provider-test.json",

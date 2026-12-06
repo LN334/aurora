@@ -15,7 +15,7 @@ const norm = (s: string): string =>
 
 const firstArtist = (s: string): string => s.split(/[/、&]|feat\./i)[0] ?? s;
 
-const SOURCE_ORDER: SourceId[] = ["netease", "qq", "kugou", "qishui", "local"];
+const SOURCE_ORDER: SourceId[] = ["netease", "qq", "kugou", "qishui", "bilibili", "local"];
 
 const sortSources = (list: SourceId[]): SourceId[] =>
   [...new Set(list)].sort((a, b) => SOURCE_ORDER.indexOf(a) - SOURCE_ORDER.indexOf(b));

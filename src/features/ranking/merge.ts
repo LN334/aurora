@@ -61,6 +61,7 @@ export const LABEL_OF: Record<string, string> = {
   qq: "QQ",
   kugou: "酷狗",
   qishui: "汽水",
+  bilibili: "B 站",
 };
 
 /**

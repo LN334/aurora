@@ -31,7 +31,7 @@ export type AppSettings = {
   mediaCacheLimitMb: number;
 };
 
-export type ProviderId = "netease" | "qq" | "kugou" | "qishui" | "local";
+export type ProviderId = "netease" | "qq" | "kugou" | "qishui" | "bilibili" | "local";
 
 export type ProviderTrack = {
   id: string;

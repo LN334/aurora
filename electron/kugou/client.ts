@@ -313,13 +313,54 @@ export async function kugouStatus(): Promise<KugouStatusResult> {
 const songIndex = new Map<number, KugouSong>()
 const SONG_INDEX_LIMIT = 4000
 
+/**
+ * 索引落盘。
+ *
+ * 取流只认 hash，而 hash 只出现在搜索/歌单的返回里。此前这份索引只在内存，
+ * 重开应用后「最近播放」「我喜欢」里的歌一律变成「缺少该曲的酷狗信息」。
+ * 落盘最近 4000 首，写入去抖，失败只记日志，不影响播放。
+ */
+const indexFile = (): string => path.join(app.getPath('userData'), 'kugou-songs.json')
+let indexLoaded = false
+let indexSaveTimer: NodeJS.Timeout | null = null
+
+function loadIndexOnce(): void {
+  if (indexLoaded) return
+  indexLoaded = true
+  try {
+    const rows = JSON.parse(fs.readFileSync(indexFile(), 'utf8')) as KugouSong[]
+    for (const song of rows) {
+      if (song && song.id) songIndex.set(song.id, song)
+    }
+    write(`[kugou] 索引恢复 ${songIndex.size} 首`)
+  } catch {
+    // 第一次运行没有这个文件，正常。
+  }
+}
+
+function saveIndexLater(): void {
+  if (indexSaveTimer) return
+  indexSaveTimer = setTimeout(() => {
+    indexSaveTimer = null
+    try {
+      fs.mkdirSync(path.dirname(indexFile()), { recursive: true })
+      fs.writeFileSync(indexFile(), JSON.stringify([...songIndex.values()]))
+    } catch (error) {
+      write(`[kugou] 索引落盘失败：${errorText(error)}`)
+    }
+  }, 1200)
+  indexSaveTimer.unref()
+}
+
 function remember(song: KugouSong): void {
   if (!song.id) return
+  loadIndexOnce()
   if (songIndex.size >= SONG_INDEX_LIMIT) {
     const oldest = songIndex.keys().next()
     if (!oldest.done) songIndex.delete(oldest.value)
   }
   songIndex.set(song.id, song)
+  saveIndexLater()
 }
 
 function rememberAll(songs: KugouSong[]): KugouSong[] {
@@ -330,6 +371,7 @@ function rememberAll(songs: KugouSong[]): KugouSong[] {
 function songOf(songId: string | number): KugouSong | null {
   const numeric = typeof songId === 'number' ? songId : Number(songId)
   if (!Number.isFinite(numeric)) return null
+  loadIndexOnce()
   return songIndex.get(numeric) ?? null
 }
 
@@ -832,23 +874,145 @@ export async function kugouDailyRecommend(): Promise<KugouSong[]> {
 
 // --- 取流 ---------------------------------------------------------------
 
+/** 移动端 UA。`m.kugou.com` 的入口按移动端拿更稳。 */
+const MOBILE_UA =
+  'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36'
+
+/**
+ * 免登录取流：移动端 `getSongInfo.php`。
+ *
+ * 实测不校验 token：免费曲直接回 `sharefs.kugou.com` 的真实地址，付费曲回
+ * `err:"需要付费"` 且没有 url。它固定给 `ap1000`（128k）——把 HQ/SQ 的 hash
+ * 传进去也是同一档，所以只能当标准音质用，不能冒充无损。
+ */
+async function mobileUrl(hash: string, albumId: string): Promise<string | null> {
+  if (!hash) return null
+  const target = new URL('https://m.kugou.com/app/i/getSongInfo.php')
+  target.searchParams.set('cmd', 'playInfo')
+  target.searchParams.set('hash', hash)
+  target.searchParams.set('album_id', albumId || '0')
+  target.searchParams.set('mid', '1')
+  target.searchParams.set('platid', '4')
+  target.searchParams.set('userid', '0')
+  try {
+    const response = await fetch(target, {
+      headers: { 'User-Agent': MOBILE_UA, Referer: 'https://m.kugou.com/' },
+      signal: AbortSignal.timeout(10000)
+    })
+    if (!response.ok) return null
+    const body = asObject(await response.json())
+    const url = asText(body.url)
+    return /^https?:/i.test(url) ? url : null
+  } catch (error) {
+    write(`[kugou] mobile stream failed: ${errorText(error)}`)
+    return null
+  }
+}
+
+/** 播放历史只剩数字 id 时，回查 hash 需要的线索。 */
+export interface KugouStreamHint {
+  title?: string
+  artist?: string
+}
+
+/**
+ * 按「歌名 + 歌手」回查 hash：`song_search_v2` 免登录可用（实测 200）。
+ *
+ * 播放历史存的是 `kugou:<数字 id>`，重装或换机后本地索引为空；数字 id 还在，
+ * 用它回查一次就能把 hash 补回来，不必让用户重新搜索。
+ */
+async function hashByHint(
+  hint: KugouStreamHint | undefined
+): Promise<{ hash: string; hqHash: string; sqHash: string; albumId: string } | null> {
+  const keyword = [hint?.title, hint?.artist]
+    .map((part) => (part ?? '').trim())
+    .filter(Boolean)
+    .join(' ')
+  if (!keyword) return null
+  const target = new URL('https://songsearch.kugou.com/song_search_v2')
+  target.searchParams.set('keyword', keyword)
+  target.searchParams.set('page', '1')
+  target.searchParams.set('pagesize', '10')
+  target.searchParams.set('platform', 'WebFilter')
+  target.searchParams.set('userid', '0')
+  target.searchParams.set('clientver', '2000')
+  target.searchParams.set('iscorrection', '1')
+  target.searchParams.set('filter', '10')
+  target.searchParams.set('appid', '1014')
+  try {
+    const response = await fetch(target, {
+      headers: { 'User-Agent': MOBILE_UA },
+      signal: AbortSignal.timeout(10000)
+    })
+    if (!response.ok) return null
+    const data = asObject(asObject(await response.json()).data)
+    const rows = asList(data.lists).map(asObject)
+    const pick =
+      rows.find((row) => {
+        const name = asText(row.SongName) || asText(row.FileName)
+        const singer = asText(row.SingerName)
+        return (
+          (!hint?.title || name.includes(hint.title)) &&
+          (!hint?.artist || singer.includes(hint.artist))
+        )
+      }) ?? rows[0]
+    if (!pick) return null
+    const hash = asText(pick.FileHash)
+    if (!hash) return null
+    return {
+      hash,
+      hqHash: asText(pick.HQFileHash),
+      sqHash: asText(pick.SQFileHash),
+      albumId: asText(pick.AlbumID)
+    }
+  } catch (error) {
+    write(`[kugou] 回查 hash 失败: ${errorText(error)}`)
+    return null
+  }
+}
+
 /**
  * 解析播放地址。
  *
- * 先看登录态：酷狗现在对未登录请求一律答 `20028`（实测四种入参组合都试过），
- * 所以没 token 时直接给 `login-required`，不浪费一次注定失败的请求，也不让
- * 用户以为「点了没反应」。
- *
- * 登录后逐档下降：上游对拿不到的档位不是报错而是不给 `url`，只有在最后一档
- * 也被拒时才真正说明「这首歌放不了」。
+ * 两条路，按登录态分：
+ *   * 未登录走移动端 `getSongInfo.php`，免费曲能直接放（标准档）；拿不到就回
+ *     `login-required`——付费曲未登录确实没有合法地址，不假装能放。
+ *   * 登录后走本地 vendor 的 `/song/url` 逐档下降；上游对拿不到的档位不是报错
+ *     而是不给 `url`，只有最后一档也被拒才说明「这首歌放不了」。
  */
 export async function kugouStreamUrl(
   songId: string | number,
-  quality?: KugouQuality
+  quality?: KugouQuality,
+  hint?: KugouStreamHint
 ): Promise<KugouStreamResult> {
   const state = readState(activeProfileId)
   const requested = quality ?? state.quality
-  const song = songOf(songId)
+  let song = songOf(songId)
+
+  // 索引里没有（或只有脏数据）：按歌名回查一次，补上 hash 再播。
+  if (!song || !song.hash) {
+    const found = await hashByHint(hint)
+    if (found) {
+      const numeric = typeof songId === 'number' ? songId : Number(songId)
+      song = {
+        id: numeric,
+        songId: numeric,
+        hash: found.hash,
+        hqHash: found.hqHash,
+        sqHash: found.sqHash,
+        albumAudioId: '',
+        albumId: found.albumId,
+        name: hint?.title ?? '',
+        artists: hint?.artist ? [{ id: 0, name: hint.artist, avatar: null }] : [],
+        album: { id: found.albumId, name: '', picUrl: null },
+        duration: 0,
+        fee: 0,
+        paid: false
+      }
+      remember(song)
+    }
+  }
+
   if (!song) {
     return {
       ok: false,
@@ -856,7 +1020,15 @@ export async function kugouStreamUrl(
       message: '缺少该曲的酷狗信息，请重新搜索后播放'
     }
   }
+
   if (!state.token) {
+    // 移动端入口不校验 token；三档 hash 依次试，拿到的都是标准档。
+    for (const tier of tierLadder(requested)) {
+      const url = await mobileUrl(hashForTier(song, tier), song.albumId)
+      if (url) {
+        return { ok: true, url, quality: 'standard', level: 'standard', br: 128, lossless: false, trial: false }
+      }
+    }
     return {
       ok: false,
       reason: 'login-required',
@@ -930,6 +1102,13 @@ export async function kugouStreamUrl(
         failure.message ||
         (failure.needsPurchase ? '该曲需购买专辑或开通会员后播放' : describeFailure(reason))
     }
+  }
+
+  // 登录了但上游全档都不给地址（会员到期、版权变更）：移动端入口再兜一次
+  // 标准档，能放就放，不冒充无损。
+  const fallback = await mobileUrl(song.hash, song.albumId)
+  if (fallback) {
+    return { ok: true, url: fallback, quality: 'standard', level: 'standard', br: 128, lossless: false, trial: false }
   }
 
   return (

@@ -109,7 +109,10 @@ export async function loadTrack(track: Track): Promise<boolean> {
   let level: string | null = null;
   const failures: { provider: SourceId; message: string }[] = [];
   for (const c of candidates) {
-    const res = await api.call<{ url: string; level?: string }>(c.provider, "stream", [c.nativeId]);
+    const res = await api.call<{ url: string; level?: string }>(c.provider, "stream", [
+      c.nativeId,
+      { title: track.title, artist: track.artist }
+    ]);
     if (loadingFor !== track.id) return false;
     if (res.ok && res.data.url) {
       url = res.data.url;

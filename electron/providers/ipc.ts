@@ -8,7 +8,7 @@ import type { ProviderId } from "./types";
  * 渲染层拿到 provider 名或其原始 id 都行 —— adapter 里做一次 String()，
  * 但这里拒掉任何不在表里的名字，免得把陌生字符串转发进某家的 URL 拼接。
  */
-const KNOWN: ReadonlySet<string> = new Set(["netease", "qq", "kugou", "qishui", "local"]);
+const KNOWN: ReadonlySet<string> = new Set(["netease", "qq", "kugou", "qishui", "bilibili", "local"]);
 
 interface CallRequest {
   provider: string;
