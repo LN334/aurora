@@ -454,6 +454,9 @@ function About() {
           <button className="ghost-btn" onClick={() => void window.aurora?.app.openUserData()}>
             打开数据目录
           </button>
+          <button className="ghost-btn" data-act="open-logs" onClick={() => void window.aurora?.app.openLogs()}>
+            打开日志目录
+          </button>
           <button
             className="ghost-btn"
             onClick={() => void window.aurora?.app.openExternal("https://github.com/LN334/aurora")}
@@ -461,7 +464,9 @@ function About() {
             开源仓库
           </button>
         </div>
-        <div className="panel-desc">数据目录包含登录凭据、设置与壁纸配置，可用于迁移。</div>
+        <div className="panel-desc">
+          数据目录包含登录凭据、设置与壁纸配置，可用于迁移。日志目录中的 aurora.log 记录最近一次运行，反馈问题时附上它。
+        </div>
       </section>
     </>
   );

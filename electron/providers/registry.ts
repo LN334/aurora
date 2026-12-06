@@ -1,4 +1,5 @@
 import { loadSettings } from "../settings";
+import { logLine } from "../app-log";
 import type { Capability, Provider, ProviderId, Result } from "./types";
 
 /**
@@ -67,10 +68,16 @@ export async function callProvider(
       message: provider.label + " 不支持 " + method,
     };
   }
+  const startedAt = Date.now();
   try {
-    return { ok: true, data: await (fn as AnyMethod).apply(provider, args) };
+    const data = await (fn as AnyMethod).apply(provider, args);
+    const elapsed = Date.now() - startedAt;
+    /* 只记慢的：正常调用每秒几十次，全记会把日志冲成一片噪音 */
+    if (elapsed > 3000) logLine("provider", id + "." + method + " 慢 " + elapsed + "ms");
+    return { ok: true, data };
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
+    logLine("provider", id + "." + method + " 失败 " + (Date.now() - startedAt) + "ms: " + message);
     return { ok: false, code: "failed", message };
   }
 }

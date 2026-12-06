@@ -32,6 +32,25 @@ if (!splashHeld) {
 
 startSplashFilm();
 
+/* 渲染层的异常写进主进程那份日志。用户看到的只是白屏或没反应，
+   而「哪个页面、什么错」只有这一层知道。 */
+function report(scope: string, message: string) {
+  try {
+    void window.aurora?.app?.log(scope, message);
+  } catch {
+    /* 日志通道不可用时不要连着抛 */
+  }
+}
+
+window.addEventListener("error", (event) => {
+  report("renderer", (event.error && event.error.stack) || event.message || "unknown error");
+});
+window.addEventListener("unhandledrejection", (event) => {
+  const reason = event.reason;
+  report("renderer", reason instanceof Error ? reason.stack || reason.message : String(reason));
+});
+window.aurora?.app?.version().then((v) => report("renderer", "boot version=" + v));
+
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <ErrorBoundary>

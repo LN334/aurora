@@ -120,7 +120,9 @@ contextBridge.exposeInMainWorld("aurora", {
   settings,
   app: {
     openUserData: () => ipcRenderer.invoke("app:openUserData"),
+    openLogs: () => ipcRenderer.invoke("app:openLogs"),
     openExternal: (url: string) => ipcRenderer.invoke("app:openExternal", url),
     version: () => ipcRenderer.invoke("app:version"),
+    log: (scope: string, message: string) => ipcRenderer.invoke("app:log", scope, message),
   },
 });

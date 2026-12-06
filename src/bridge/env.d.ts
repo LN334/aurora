@@ -283,8 +283,10 @@ declare global {
       };
       app: {
         openUserData: () => Promise<string>;
+        openLogs: () => Promise<string>;
         openExternal: (url: string) => Promise<void>;
         version: () => Promise<string>;
+        log: (scope: string, message: string) => Promise<void>;
       };
     };
   }

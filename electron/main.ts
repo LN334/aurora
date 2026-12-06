@@ -23,10 +23,22 @@ import {
 } from "./lyric";
 import { createTray, destroyTray, hasTray, installThumbar, refreshTrayMenu, showTrayBalloon, type MediaCommand } from "./tray";
 import { loadSettings, saveSettings } from "./settings";
+import { installProcessLogging, logDirectory, logLine, openAppLog } from "./app-log";
 
 // 与旧版 Aurora 的 productName 相同，默认会共用 %APPDATA%\aurora-player，
 // 两边的 settings.json、壁纸配置、缓存会互相覆盖。开发期必须先隔开。
 app.setPath("userData", path.join(app.getPath("appData"), "Aurora2"));
+
+installProcessLogging();
+openAppLog(path.join(app.getPath("userData"), "logs"), {
+  version: app.getVersion(),
+  electron: process.versions.electron,
+  chromium: process.versions.chrome,
+  node: process.versions.node,
+  platform: process.platform + " " + process.arch,
+  packaged: app.isPackaged,
+  argv: process.argv.slice(1).join(" "),
+});
 
 boot("main-loaded");
 /** 桌面歌词窗要把播放命令转回主窗，所以这里留一份主窗引用。 */
@@ -306,6 +318,7 @@ if (!app.requestSingleInstanceLock()) {
 
   app.whenReady().then(async () => {
     boot("ready");
+    logLine("app", "ready");
     serveAppProtocol();
     boot("app-protocol-ready");
     // 调试用：把指定目录挂进壁纸库并选中第一张，省得每回手动点。
@@ -338,6 +351,15 @@ if (!app.requestSingleInstanceLock()) {
     });
     // 关于页要能把自己的数据目录打开，用户才好清缓存/备份
     ipcMain.handle("app:openUserData", () => shell.openPath(app.getPath("userData")));
+    ipcMain.handle("app:openLogs", () => {
+      const dir = logDirectory();
+      return dir ? shell.openPath(dir) : Promise.resolve("no-log-dir");
+    });
+    /* 渲染层的报错也进同一份日志：用户只看得到一个白屏，主进程这边才有上下文。 */
+    ipcMain.handle("app:log", (_e, scope: unknown, message: unknown) => {
+      const tag = typeof scope === "string" ? scope.slice(0, 32) : "renderer";
+      logLine(tag, typeof message === "string" ? message : String(message));
+    });
     ipcMain.handle("app:openExternal", (_e, url: unknown) => {
       if (typeof url === "string" && /^https:\/\//.test(url)) void shell.openExternal(url);
     });
@@ -423,8 +445,14 @@ if (!app.requestSingleInstanceLock()) {
       }, 2500);
       return;
     }
-    win.webContents.on("did-fail-load", (_e, code, desc, url) => boot("did-fail-load " + code + " " + desc + " " + url));
-    win.webContents.on("render-process-gone", (_e, d) => boot("render-gone " + JSON.stringify(d)));
+    win.webContents.on("did-fail-load", (_e, code, desc, url) => {
+      boot("did-fail-load " + code + " " + desc + " " + url);
+      logLine("window", "did-fail-load " + code + " " + desc + " " + url);
+    });
+    win.webContents.on("render-process-gone", (_e, d) => {
+      boot("render-gone " + JSON.stringify(d));
+      logLine("window", "render-gone " + JSON.stringify(d));
+    });
     if (capturePath) void captureAndExit(win, capturePath);
     app.on("activate", () => {
       if (BrowserWindow.getAllWindows().length === 0) mainWin = createMainWindow(isDev);
