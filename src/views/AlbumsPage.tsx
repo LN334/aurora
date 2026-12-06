@@ -22,14 +22,25 @@ export function AlbumsPage() {
   }
 
   return (
-    <ArtWall
-      items={rows.map((a) => ({
-        id: a.id,
-        name: a.name,
-        sub: a.artist,
-        cover: a.cover,
-        onOpen: () => openDetail({ kind: "album", id: a.id, name: a.name }),
-      }))}
-    />
+    <div className="page">
+      <div className="page-kicker">音乐库</div>
+      <div className="lib-head">
+        <div>
+          <h1 className="page-title">专辑</h1>
+          <div className="lib-sub">{rows.length} 张</div>
+        </div>
+      </div>
+
+      <ArtWall
+        bare
+        items={rows.map((a) => ({
+          id: a.id,
+          name: a.name,
+          sub: a.artist,
+          cover: a.cover,
+          onOpen: () => openDetail({ kind: "album", id: a.id, name: a.name }),
+        }))}
+      />
+    </div>
   );
 }

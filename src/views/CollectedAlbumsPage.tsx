@@ -32,15 +32,26 @@ export function CollectedAlbumsPage() {
   }
 
   return (
-    <ArtWall
-      items={collected.map((a) => ({
-        id: a.id,
-        name: a.name,
-        sub: a.artist,
-        cover: a.cover,
-        sources: a.sources,
-        onOpen: () => openDetail({ kind: "album", id: a.id, name: a.name }),
-      }))}
-    />
+    <div className="page">
+      <div className="page-kicker">音乐库</div>
+      <div className="lib-head">
+        <div>
+          <h1 className="page-title">收藏专辑</h1>
+          <div className="lib-sub">{collected.length} 张</div>
+        </div>
+      </div>
+
+      <ArtWall
+        bare
+        items={collected.map((a) => ({
+          id: a.id,
+          name: a.name,
+          sub: a.artist,
+          cover: a.cover,
+          sources: a.sources,
+          onOpen: () => openDetail({ kind: "album", id: a.id, name: a.name }),
+        }))}
+      />
+    </div>
   );
 }

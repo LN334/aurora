@@ -23,6 +23,14 @@ export function ArtistsPage() {
 
   return (
     <div className="page">
+      <div className="page-kicker">音乐库</div>
+      <div className="lib-head">
+        <div>
+          <h1 className="page-title">艺人</h1>
+          <div className="lib-sub">{rows.length} 位</div>
+        </div>
+      </div>
+
       <div className="artist-grid">
         {rows.map((a) => (
           <button
