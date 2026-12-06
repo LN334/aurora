@@ -24,6 +24,7 @@ export function Topbar() {
   const clear = useSearch((s) => s.clear);
   const playTrack = usePlayer((s) => s.playTrack);
   const openDetail = useView((s) => s.openDetail);
+  const setView = useView((s) => s.setView);
   const back = useView((s) => s.back);
   const forward = useView((s) => s.forward);
   const canBack = useView((s) => s.past.length > 0);
@@ -206,6 +207,18 @@ export function Topbar() {
                     </span>
                   </button>
                 ))}
+
+              {!loading && !error && (
+                <button
+                  className="sp-more"
+                  onClick={() => {
+                    setView("search");
+                    close();
+                  }}
+                >
+                  查看全部结果
+                </button>
+              )}
             </div>
           </>
         )}

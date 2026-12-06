@@ -31,6 +31,7 @@ import { RecentPage } from "./views/RecentPage";
 import { SettingsPage } from "./views/SettingsPage";
 import { AccountPage } from "./views/AccountPage";
 import { DetailPage } from "./views/DetailPage";
+import { SearchPage } from "./views/SearchPage";
 import { WelcomePage } from "./views/WelcomePage";
 
 export default function App() {
@@ -114,6 +115,7 @@ export default function App() {
   else if (view === "recent") page = <RecentPage />;
   else if (view === "settings") page = <SettingsPage />;
   else if (view === "account") page = <AccountPage />;
+  else if (view === "search") page = <SearchPage />;
 
   if (detail) page = <DetailPage detail={detail} />;
 

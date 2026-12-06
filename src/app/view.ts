@@ -4,6 +4,7 @@ import type { Track } from "../features/library/model";
 export type View =
   | "home"
   | "rank"
+  | "search"
   | "now"
   | "liked"
   | "recent"
