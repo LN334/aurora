@@ -300,6 +300,38 @@ if (!app.requestSingleInstanceLock()) {
       app.exit(0);
       return;
     }
+    // 调试用：同一进程里跑一遍「取二维码 → 轮询一次」，验登录链路（跨进程会丢会话）。
+    const qrFlow = process.argv.find((a) => a.startsWith("--qr-flow="))?.slice("--qr-flow=".length);
+    if (qrFlow) {
+      type Qr = { key: string; image: string };
+      const rawStart = (await callProvider(qrFlow as never, "qrStart", [])) as {
+        ok: boolean;
+        data?: Qr;
+        code?: string;
+        message?: string;
+      };
+      const key = rawStart.ok && rawStart.data ? rawStart.data.key : "";
+      await new Promise((r) => setTimeout(r, 1500));
+      const poll = key ? await callProvider(qrFlow as never, "qrPoll", [key]) : null;
+      fs.mkdirSync("shots", { recursive: true });
+      fs.writeFileSync(
+        "shots/qr-flow.json",
+        JSON.stringify(
+          {
+            start:
+              rawStart.ok && rawStart.data
+                ? { ok: true, key: key.slice(0, 8), imgLen: rawStart.data.image.length }
+                : rawStart,
+            poll,
+          },
+          null,
+          2,
+        ),
+        "utf8",
+      );
+      app.exit(0);
+      return;
+    }
     boot("creating-window");
     const win = createMainWindow(isDev);
     mainWin = win;

@@ -92,7 +92,7 @@
     "publish": [
       {
         "provider": "generic",
-        "url": "https://github.com/LN334/Aurora2/releases/latest/download"
+        "url": "https://github.com/LN334/aurora/releases/latest/download"
       }
     ]
   }

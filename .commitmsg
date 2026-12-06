@@ -1,0 +1,5 @@
+chore: 发布源指向 LN334/aurora
+
+- package.json 的 publish.url 改成正式仓库的 releases/latest/download
+- 关于页的仓库链接与之一致
+- 新增 --qr-flow 调试入口，在同一进程内验扫码取码与轮询

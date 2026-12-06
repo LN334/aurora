@@ -389,7 +389,7 @@ function About() {
           </button>
           <button
             className="ghost-btn"
-            onClick={() => void window.aurora?.app.openExternal("https://github.com/LN334/Aurora")}
+            onClick={() => void window.aurora?.app.openExternal("https://github.com/LN334/aurora")}
           >
             开源仓库
           </button>
