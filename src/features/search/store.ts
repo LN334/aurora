@@ -130,11 +130,19 @@ async function run(q: string, kind: SearchKind, set: Setter): Promise<void> {
   if (mine !== seq) return;
 
   const hit = results.filter((r): r is ProviderSearch => r !== null);
+  /* 三种「没结果」得分开说：没开平台、平台全挂、真没有这首歌。 */
+  const empty =
+    ids.length === 0
+      ? "还没有启用任何平台，可前往设置 → 音源 启用"
+      : hit.length === 0
+        ? "搜索失败，请稍后重试"
+        : "无匹配结果，请更换关键词";
+
   if (kind === "song") {
     const lists = hit.map((r) => r.songs.map(trackFromProvider));
     const all = interleave(lists);
     if (all.length === 0) {
-      set({ songs: [], loading: false, error: "无匹配结果，请更换关键词" });
+      set({ songs: [], loading: false, error: empty });
       return;
     }
     set({ songs: mergeTracks(all), loading: false, error: null });
@@ -146,7 +154,7 @@ async function run(q: string, kind: SearchKind, set: Setter): Promise<void> {
     set({
       artists: mergeArtists(all),
       loading: false,
-      error: all.length === 0 ? "无匹配结果，请更换关键词" : null,
+      error: all.length === 0 ? empty : null,
     });
     return;
   }
@@ -155,6 +163,6 @@ async function run(q: string, kind: SearchKind, set: Setter): Promise<void> {
   set({
     albums: mergeAlbums(all),
     loading: false,
-    error: all.length === 0 ? "无匹配结果，请更换关键词" : null,
+    error: all.length === 0 ? empty : null,
   });
 }
