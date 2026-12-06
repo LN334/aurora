@@ -1,7 +1,7 @@
 {
   "name": "aurora-player",
   "private": true,
-  "version": "0.11.1",
+  "version": "0.11.2",
   "description": "四家平台的音乐客户端：同曲合并、按音源优先级播放",
   "author": "Aurora contributors",
   "license": "MIT",

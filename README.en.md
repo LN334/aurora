@@ -18,7 +18,7 @@ Aurora is a desktop music player for Windows built around a single merged librar
 
 The window is split into a sidebar, a content area and a playbar with a full-width progress line. The now-playing page and the desktop lyrics window share one line-by-line lyric track. Settings are grouped into appearance, playback, sources, shortcuts and about.
 
-Current version: 0.11.0. The 0.11 line is a rewrite of the interface and playback layers and shares no code with 0.10.x.
+Current version: 0.11.2. The 0.11 line is a rewrite of the interface and playback layers and shares no code with 0.10.x.
 
 ## Install
 
