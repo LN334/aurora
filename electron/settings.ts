@@ -35,6 +35,12 @@ export interface AppSettings {
   eqGains: number[];
   /** 最近一次使用的预设名，只用来在面板里高亮。 */
   eqPreset: string;
+  /** 关闭主窗时收进系统托盘，而不是退出。 */
+  closeToTray: boolean;
+  /** 已经用系统气泡提示过「窗口仍在托盘里」。 */
+  trayHintShown: boolean;
+  /** 已播过的在线音频落盘复用的上限，单位 MB；0 表示关掉。 */
+  mediaCacheLimitMb: number;
 }
 
 /** 认识的平台 id，渲染层送来的其余值一律丢掉。 */
@@ -53,6 +59,9 @@ const DEFAULTS: AppSettings = {
   eqEnabled: false,
   eqGains: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
   eqPreset: "平直",
+  closeToTray: true,
+  trayHintShown: false,
+  mediaCacheLimitMb: 1024,
 };
 
 const QUALITIES: readonly string[] = [
@@ -93,6 +102,11 @@ function sanitize(patch: Partial<AppSettings>, base: AppSettings): AppSettings {
     });
   }
   if (typeof patch.eqPreset === "string") next.eqPreset = patch.eqPreset.slice(0, 24);
+  if (typeof patch.closeToTray === "boolean") next.closeToTray = patch.closeToTray;
+  if (typeof patch.trayHintShown === "boolean") next.trayHintShown = patch.trayHintShown;
+  if (typeof patch.mediaCacheLimitMb === "number" && Number.isFinite(patch.mediaCacheLimitMb)) {
+    next.mediaCacheLimitMb = Math.min(8192, Math.max(0, Math.round(patch.mediaCacheLimitMb)));
+  }
   if (Array.isArray(patch.providerOrder)) {
     const list = patch.providerOrder.filter((v): v is string => typeof v === "string");
     if (list.length > 0) next.providerOrder = list;

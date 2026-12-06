@@ -7,6 +7,7 @@ import { SOURCE_COLOR, SOURCE_LABEL, fmtDuration } from "../features/library/mod
 import { useView } from "./view";
 import { QueuePanel } from "./QueuePanel";
 import { EqPanel } from "./EqPanel";
+import { useCommentPanel } from "./commentPanel";
 
 /** 上游给的档位是英文键，界面上说人话。表里没有的原样显示。 */
 const QUALITY_LABEL: Record<string, string> = {
@@ -56,6 +57,7 @@ export function Playbar() {
   const patch = useSettings((s) => s.patch);
 
   const [queueOpen, setQueueOpen] = useState(false);
+  const setCommentOpen = useCommentPanel((s) => s.setOpen);
   const [eqOpen, setEqOpen] = useState(false);
   /* 桌面歌词窗的开关归主进程管，这里只跟着广播走，免得两处各记一份。 */
   const [lyricOpen, setLyricOpen] = useState(false);
@@ -163,7 +165,7 @@ export function Playbar() {
             <Icon name="prev" size={19} />
           </button>
           <button className="play-btn" aria-label={playing ? "暂停" : "播放"} onClick={toggle}>
-            <Icon name={playing ? "pause" : "play"} size={16} style={{ marginLeft: 2 }} />
+            <Icon name={playing ? "pause" : "play"} size={16} filled style={{ marginLeft: playing ? 0 : 2 }} />
           </button>
           <button className="icon-btn" aria-label="下一首" onClick={next}>
             <Icon name="next" size={19} />
@@ -198,6 +200,15 @@ export function Playbar() {
           onClick={() => void window.aurora?.lyric.toggle().then(setLyricOpen)}
         >
           <Icon name="desktopLyric" size={16} />
+        </button>
+        <button
+          className="icon-btn"
+          data-act="comments"
+          aria-label="评论"
+          title="评论"
+          onClick={() => setCommentOpen(true)}
+        >
+          <Icon name="comment" size={16} />
         </button>
         <button
           className={"icon-btn" + (eqOpen ? " on-accent" : "")}

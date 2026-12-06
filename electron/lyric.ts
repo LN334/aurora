@@ -268,6 +268,16 @@ export function currentLyricWindow(): BrowserWindow | null {
   return win;
 }
 
+/** 托盘菜单用：关掉歌词窗。 */
+export function closeLyricWindow() {
+  closeWindow();
+}
+
+/** 托盘菜单用：歌词窗现在是不是开着。 */
+export function lyricOpen(): boolean {
+  return win !== null && !win.isDestroyed();
+}
+
 /** 调试截图用：解锁后条才有底色，锁定态的透明底在图上是一片白。 */
 export function setLyricLockedForShot(value: boolean) {
   locked = value;

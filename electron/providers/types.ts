@@ -1,3 +1,4 @@
+import type { CommentPage, CommentWriteResult } from "../comments";
 /**
  * 多平台统一形状。
  *
@@ -156,6 +157,9 @@ export type Capability =
   | "artistSongs"
   | "likeList"
   | "like"
+  | "comments"
+  | "commentSend"
+  | "commentLike"
   | "login"
   | "toplists"
   | "toplistTracks"
@@ -199,6 +203,12 @@ export interface Provider {
   privateFm?(limit?: number): Promise<Track[]>;
   likeList?(): Promise<Track[]>;
   like?(nativeId: string, liked: boolean): Promise<boolean>;
+  /** 读一页评论。cursor 由上一页带回，首屏传空串。 */
+  comments?(nativeId: string, cursor?: string, limit?: number): Promise<CommentPage>;
+  /** 发一条评论。 */
+  commentSend?(nativeId: string, text: string): Promise<CommentWriteResult>;
+  /** 给一条评论点赞或取消。 */
+  commentLike?(nativeId: string, commentId: string, liked: boolean): Promise<CommentWriteResult>;
   toplists?(): Promise<Toplist[]>;
   toplistTracks?(nativeId: string): Promise<Track[]>;
   /** 单张专辑：资料 + 曲目。 */

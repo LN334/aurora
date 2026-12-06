@@ -1,5 +1,7 @@
 import {
   qqAlbum,
+  qqCommentSend,
+  qqComments,
   qqCollectedAlbums,
   qqLoginStatus,
   qqLogout,
@@ -12,11 +14,13 @@ import {
   qqQrCheck,
   qqQrCreate,
   qqSearch,
+  qqSongIdOfMid,
   qqStreamUrl,
   qqToplists,
 } from "../qq/client";
 import type { QqAccount, QqSong } from "../qq/types";
 import { loadSettings } from "../settings";
+import { cacheKey, cachedUrl, warmCache } from "../cache/warm";
 import { albumsFromTracks, artistsFromTracks } from "./derive";
 import { trackId, type Album, type Artist, type Lyrics, type Playlist, type Provider, type Stream, type Toplist, type Track } from "./types";
 
@@ -80,6 +84,8 @@ export const qqProvider: Provider = {
       "myPlaylists",
       "likeList",
       "like",
+      "comments",
+      "commentSend",
       "discover",
       "toplists",
       "toplistTracks",
@@ -133,8 +139,12 @@ export const qqProvider: Provider = {
   },
 
   async stream(nativeId): Promise<Stream> {
+    const key = cacheKey("qq", nativeId);
+    const hit = await cachedUrl(key);
+    if (hit) return { url: hit, bitrate: 0, level: "缓存", trial: false, expiresAt: null };
     const result = await qqStreamUrl(nativeId, qqQuality());
     if (!result.ok) throw new Error(FAILURE_TEXT[result.reason] ?? result.message ?? "QQ 音乐取流失败");
+    warmCache(key, result.url);
     return {
       url: result.url,
       bitrate: result.br,
@@ -277,5 +287,18 @@ async toplists(): Promise<Toplist[]> {
 
   async logout() {
     return await qqLogout();
+  },
+  async comments(nativeId, cursor = "", limit = 20) {
+    const id = qqSongIdOfMid(nativeId);
+    if (!id) throw new Error("请先搜索并播放过该曲后再查看评论");
+    const page = await qqComments(id, cursor, limit);
+    if (!page) throw new Error("QQ音乐评论加载失败");
+    return page;
+  },
+
+  async commentSend(nativeId, text) {
+    const id = qqSongIdOfMid(nativeId);
+    if (!id) throw new Error("请先搜索并播放过该曲后再发表评论");
+    return qqCommentSend(id, text);
   },
 };

@@ -14,6 +14,7 @@ import "./styles/account.css";
 import "./styles/welcome.css";
 import "./styles/sources.css";
 import "./styles/eq.css";
+import "./styles/comments.css";
 
 /* 开屏在 index.html 里就已经在画了。
    揭幕有两道保险：界面挂载后的 effect（App 里调 hideSplash），

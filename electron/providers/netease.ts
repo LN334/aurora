@@ -1,5 +1,6 @@
 import * as nd from "../netease/client";
 import { loadSettings } from "../settings";
+import { cacheKey, cachedUrl, warmCache } from "../cache/warm";
 import type { NeteaseAlbumRef, NeteaseArtist, NeteaseSong } from "../netease/types";
 import {
   trackId,
@@ -99,6 +100,9 @@ const capabilities: Capability[] = [
   "topArtists",
   "myAlbums",
   "myArtists",
+  "comments",
+  "commentSend",
+  "commentLike",
 ];
 
 export const neteaseProvider: Provider = {
@@ -133,18 +137,23 @@ export const neteaseProvider: Provider = {
   },
 
   async stream(nativeId): Promise<Stream> {
+    const key = cacheKey("netease", nativeId);
+    const hit = await cachedUrl(key);
+    if (hit) return { url: hit, bitrate: 0, level: "缓存", trial: false, expiresAt: null };
     const quality = loadSettings().quality;
     const result = await nd.neteaseStreamUrl(Number(nativeId), quality);
     if (!result.ok) {
       throw new Error(result.message || "取流失败：" + result.reason);
     }
+    /*
+     * 上游给的媒体地址常是 http，而渲染层 CSP 只放行 https。
+     * 同一首歌的 https 版本一样能取到（网易云 CDN 两个协议都开），
+     * 所以在这里一次换掉，别让界面上到处再判协议。
+     */
+    const url = result.stream.url.replace(/^http:\/\//, "https://");
+    warmCache(key, url);
     return {
-      /*
-       * 上游给的媒体地址常是 http，而渲染层 CSP 只放行 https。
-       * 同一首歌的 https 版本一样能取到（网易云 CDN 两个协议都开），
-       * 所以在这里一次换掉，别让界面上到处再判协议。
-       */
-      url: result.stream.url.replace(/^http:\/\//, "https://"),
+      url,
       bitrate: result.stream.br,
       level: result.stream.level,
       trial: result.stream.trial,
@@ -376,5 +385,18 @@ export const neteaseProvider: Provider = {
 
   async logout(): Promise<boolean> {
     return nd.neteaseLogout();
+  },
+  async comments(nativeId, cursor = "", limit = 20) {
+    const page = await nd.neteaseComments(Number(nativeId), cursor, limit);
+    if (!page) throw new Error("网易云评论加载失败");
+    return page;
+  },
+
+  async commentSend(nativeId, text) {
+    return nd.neteaseCommentSend(Number(nativeId), text);
+  },
+
+  async commentLike(nativeId, commentId, liked) {
+    return nd.neteaseCommentLike(Number(nativeId), Number(commentId), liked);
   },
 };

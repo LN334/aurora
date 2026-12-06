@@ -23,6 +23,12 @@ export type AppSettings = {
   eqEnabled: boolean;
   eqGains: number[];
   eqPreset: string;
+  /** 关闭主窗时收进系统托盘。 */
+  closeToTray: boolean;
+  /** 已经提示过「窗口在托盘里」。 */
+  trayHintShown: boolean;
+  /** 在线音频缓存上限（MB），0 表示关掉。 */
+  mediaCacheLimitMb: number;
 };
 
 export type ProviderId = "netease" | "qq" | "kugou" | "qishui" | "local";
@@ -76,6 +82,27 @@ export type ProviderPlaylist = {
   owned: boolean;
 };
 
+/** 一条评论。字段与主进程 OnlineComment 对齐。 */
+export type CommentItem = {
+  id: string;
+  author: string;
+  avatar: string | null;
+  text: string;
+  likes: number;
+  replies: number;
+  /** 秒级 Unix；上游未给为 null。 */
+  time: number | null;
+  featured: boolean;
+};
+
+export type CommentPageWire = {
+  comments: CommentItem[];
+  total: number | null;
+  hasMore: boolean;
+  cursor: string;
+};
+
+export type CommentWriteWire = { ok: boolean; message: string };
 export type ProviderSearch = {
   songs: ProviderTrack[];
   albums: ProviderAlbum[];
@@ -242,6 +269,17 @@ declare global {
         download: () => Promise<UpdateState>;
         install: () => Promise<boolean>;
         onState: (cb: (state: UpdateState) => void) => () => void;
+      };
+      /** 在线音频缓存。 */
+      cache: {
+        stats: () => Promise<{ entries: number; bytes: number; limitBytes: number }>;
+        clear: () => Promise<boolean>;
+        setLimit: (megabytes: number) => Promise<number>;
+      };
+      /** 托盘与任务栏缩略图。 */
+      tray: {
+        onCommand: (cb: (command: "toggle" | "next" | "prev") => void) => () => void;
+        setPlaying: (playing: boolean) => void;
       };
       app: {
         openUserData: () => Promise<string>;

@@ -34,6 +34,7 @@ const D: Record<string, string[]> = {
   minimize: ["M5 12h14"],
   maximize: ["M5 5h14v14H5z"],
   close: ["M6 6l12 12", "M18 6L6 18"],
+  comment: ["M5.4 5.6h13.2v9.6H9.6L5.4 18.6z"],
   more: ["M5 12h.01", "M12 12h.01", "M19 12h.01"],
   shuffle: ["M17 4h4v4", "M21 4l-6 6", "M7 20H3v-4", "M3 20l6-6", "M17 20h4v-4", "M21 20l-6-6", "M7 4H3v4", "M3 4l6 6"],
   repeat: ["M17 3l3 3-3 3", "M20 6H8a4 4 0 0 0-4 4", "M7 21l-3-3 3-3", "M4 18h12a4 4 0 0 0 4-4"],
@@ -43,14 +44,14 @@ const D: Record<string, string[]> = {
 
 export type IconName = keyof typeof D;
 
-export function Icon({ name, size = 18, style }: { name: IconName; size?: number; style?: CSSProperties }) {
+export function Icon({ name, size = 18, style, filled }: { name: IconName; size?: number; style?: CSSProperties; filled?: boolean }) {
   return (
     <svg
       width={size}
       height={size}
       viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
+      fill={filled ? "currentColor" : "none"}
+      stroke={filled ? "none" : "currentColor"}
       strokeWidth={1.7}
       strokeLinecap="round"
       strokeLinejoin="round"

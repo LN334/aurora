@@ -151,9 +151,26 @@ const QUALITIES: { value: NeteaseQuality; label: string }[] = [
   { value: "lossless", label: "无损" },
 ];
 
+const CACHE_LIMITS = [
+  { value: 0, label: "不缓存" },
+  { value: 512, label: "512 MB" },
+  { value: 1024, label: "1 GB" },
+  { value: 2048, label: "2 GB" }
+];
+
+function formatMb(bytes: number): string {
+  const mb = bytes / (1024 * 1024);
+  return mb >= 1024 ? (mb / 1024).toFixed(1) + " GB" : Math.round(mb) + " MB";
+}
+
 function Playback() {
   const value = useSettings((s) => s.value);
   const patch = useSettings((s) => s.patch);
+  const [cacheStats, setCacheStats] = useState<{ entries: number; bytes: number; limitBytes: number } | null>(null);
+
+  useEffect(() => {
+    void window.aurora?.cache.stats().then(setCacheStats);
+  }, []);
 
   return (
     <>
@@ -190,6 +207,17 @@ function Playback() {
         </div>
 
         <div className="switch-row">
+          <span className="switch-label">关闭窗口时收进托盘</span>
+          <button
+            className={"switch" + (value.closeToTray ? " on" : "")}
+            onClick={() => void patch({ closeToTray: !value.closeToTray })}
+            aria-label="关闭窗口时收进托盘"
+          >
+            <span className="switch-knob" />
+          </button>
+        </div>
+
+        <div className="switch-row">
           <span className="switch-label">切歌淡入淡出</span>
           <button
             className={"switch" + (value.crossfade ? " on" : "")}
@@ -211,6 +239,45 @@ function Playback() {
           />
           <span className="slider-value">{Math.round(value.volume * 100)}%</span>
         </label>
+      </section>
+
+      <section className="panel">
+        <div className="panel-title">在线缓存</div>
+        <div className="cache-row">
+          <span className="cache-text">
+            {cacheStats
+              ? "已用 " + formatMb(cacheStats.bytes) + " · " + cacheStats.entries + " 首"
+              : "正在读取用量"}
+          </span>
+          <button
+            className="ghost-btn"
+            data-act="cache-clear"
+            onClick={() => {
+              void window.aurora?.cache.clear().then(() => {
+                void window.aurora?.cache.stats().then(setCacheStats);
+              });
+            }}
+          >
+            清除缓存
+          </button>
+        </div>
+        <div className="seg">
+          {CACHE_LIMITS.map((item) => (
+            <button
+              key={item.value}
+              className={"seg-btn" + (value.mediaCacheLimitMb === item.value ? " on" : "")}
+              onClick={() => {
+                void window.aurora?.cache.setLimit(item.value).then(() => {
+                  void patch({ mediaCacheLimitMb: item.value });
+                  void window.aurora?.cache.stats().then(setCacheStats);
+                });
+              }}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+        <div className="panel-desc">播过的在线音频会留在本机，再次播放时不再重新下载。</div>
       </section>
     </>
   );

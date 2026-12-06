@@ -343,3 +343,6 @@ input[type="range"]::-webkit-slider-thumb {
 .upd-fill { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #8b7cff, #4ad3c4); transition: width .2s linear; }
 
 .ghost-btn:disabled { opacity: .45; cursor: default; }
+
+.cache-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+.cache-text { font-size: 13px; color: var(--text-2); }

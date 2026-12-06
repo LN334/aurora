@@ -371,7 +371,7 @@
   height: 44px;
   display: grid;
   place-items: center;
-  color: #0a0a0e;
+  color: #0d0d13;
   transition: transform 140ms;
 }
 .play-btn::before {
@@ -380,15 +380,18 @@
   inset: 0;
   border-radius: 50%;
   background: conic-gradient(from 0deg, #8b7cff, #4ad3c4, #ff6c9e, #8b7cff);
+  /* 环边抗锯齿：加一层同色描边，白芯压上去就不会透出深色底。 */
+  box-shadow: 0 0 0 0.5px rgba(139, 124, 255, 0.55), 0 0 16px rgba(139, 124, 255, 0.35);
   animation: pb-spin 14s linear infinite;
   box-shadow: 0 0 16px rgba(139, 124, 255, 0.35);
 }
 .play-btn::after {
   content: "";
   position: absolute;
-  inset: 3px;
+  inset: 4px;
   border-radius: 50%;
   background: #fff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.16);
 }
 .play-btn svg { position: relative; z-index: 1; }
 .play-btn:hover { transform: scale(1.05); }

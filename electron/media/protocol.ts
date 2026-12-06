@@ -2,6 +2,7 @@ import { protocol } from "electron";
 import path from "node:path";
 import { libraryPaths } from "../local/store";
 import { isCoverPath } from "../local/covers";
+import { isCachePath } from "../cache";
 import { serveFile } from "../wallpaper/protocol";
 
 export const MEDIA_SCHEME = "aurora-media";
@@ -40,7 +41,7 @@ export function serveMediaProtocol(): void {
     }
     if (!file) return new Response("bad id", { status: 400 });
     /* 本机封面落在自己的缓存目录，不算曲库文件，但同样只放行这一个目录。 */
-    if (!isCoverPath(file) && !allowed().has(path.normalize(file))) {
+    if (!isCoverPath(file) && !isCachePath(file) && !allowed().has(path.normalize(file))) {
       return new Response("not in library", { status: 403 });
     }
     return serveFile(file, request).catch(() => new Response("read failed", { status: 500 }));

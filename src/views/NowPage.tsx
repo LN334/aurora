@@ -7,6 +7,7 @@ import { locateLine, useLyrics } from "../features/player/lyrics";
 import { useView } from "../app/view";
 import { useSettings } from "../features/settings/store";
 import { QueuePanel } from "../app/QueuePanel";
+import { useCommentPanel } from "../app/commentPanel";
 
 /** 一行歌词的高度，位移与裁剪都按这一个数算，错一个像素就会歪。 */
 const LINE_H = 60;
@@ -35,6 +36,7 @@ export function NowPage() {
   const liked = usePlayer((s) => s.likes.some((t) => t.id === track.id));
   const volume = useSettings((s) => s.value.volume);
   const patch = useSettings((s) => s.patch);
+  const setCommentOpen = useCommentPanel((s) => s.setOpen);
   const [queueOpen, setQueueOpen] = useState(false);
   const [scrub, setScrub] = useState<number | null>(null);
 
@@ -201,7 +203,7 @@ export function NowPage() {
               <Icon name="prev" size={20} />
             </button>
             <button className="play-btn" aria-label={playing ? "暂停" : "播放"} onClick={toggle}>
-              <Icon name={playing ? "pause" : "play"} size={17} style={{ marginLeft: 2 }} />
+              <Icon name={playing ? "pause" : "play"} size={17} filled style={{ marginLeft: playing ? 0 : 2 }} />
             </button>
             <button className="icon-btn" aria-label="下一首" onClick={next}>
               <Icon name="next" size={20} />
@@ -224,6 +226,14 @@ export function NowPage() {
               onClick={cycleRate}
             >
               {rate === 1 ? "1.0x" : rate + "x"}
+            </button>
+            <button
+              className="icon-btn"
+              aria-label="评论"
+              data-act="comments"
+              onClick={() => setCommentOpen(true)}
+            >
+              <Icon name="comment" size={17} />
             </button>
             <button
               className={"icon-btn" + (queueOpen ? " on-accent" : "")}

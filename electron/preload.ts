@@ -11,6 +11,13 @@ const wallpaper = {
   urlFor: (id: string) => "aurora-wallpaper://" + id,
 };
 
+/** 在线音频缓存：设置页读占用、清除、改上限。 */
+const cache = {
+  stats: () => ipcRenderer.invoke("cache:stats"),
+  clear: () => ipcRenderer.invoke("cache:clear"),
+  setLimit: (megabytes: number) => ipcRenderer.invoke("cache:setLimit", megabytes)
+};
+
 /** 桌面歌词窗与主窗共用同一份 preload：主窗推快照与时钟，歌词窗收并回报矩形。 */
 const lyric = {
   toggle: () => ipcRenderer.invoke("lyric:toggle"),
@@ -80,6 +87,16 @@ const provider = {
     ipcRenderer.invoke("provider:call", { provider: id, method, args }),
 };
 
+/** 托盘与任务栏缩略图：主进程发播放命令，渲染层执行并把播放状态回推。 */
+const tray = {
+  onCommand: (cb: (command: "toggle" | "next" | "prev") => void) => {
+    const handler = (_e: unknown, value: unknown) => cb(value as "toggle" | "next" | "prev");
+    ipcRenderer.on("tray:command", handler);
+    return () => ipcRenderer.off("tray:command", handler);
+  },
+  setPlaying: (playing: boolean) => ipcRenderer.send("tray:playing", playing)
+};
+
 contextBridge.exposeInMainWorld("aurora", {
   platform: process.platform,
   versions: {
@@ -95,6 +112,8 @@ contextBridge.exposeInMainWorld("aurora", {
   },
   wallpaper,
   lyric,
+  tray,
+  cache,
   local,
   provider,
   updater,

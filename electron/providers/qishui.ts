@@ -5,6 +5,7 @@ import { createQishuiApi, createQishuiDeviceId, isQishuiDeviceId } from "qishui-
 import type { QishuiApi, QishuiSession } from "qishui-music-api";
 import { write as writeLog } from "../startup-log";
 import { loadSettings } from "../settings";
+import { cacheKey, cachedUrl, warmCache } from "../cache/warm";
 import { albumsFromTracks, artistsFromTracks } from "./derive";
 import { trackId, type Album, type Artist, type Lyrics, type Playlist, type Provider, type Stream, type Track } from "./types";
 
@@ -183,6 +184,9 @@ export const qishuiProvider: Provider = {
   },
 
   async stream(nativeId): Promise<Stream> {
+    const key = cacheKey("qishui", nativeId);
+    const hit = await cachedUrl(key);
+    if (hit) return { url: hit, bitrate: 0, level: "缓存", trial: false, expiresAt: null };
     const r = await api().request("audio", { id: nativeId, quality: qishuiQuality() });
     if (!r.ok) {
       /* 未登录时上游不给播放地址，这不是「歌不存在」，要把原因说清楚 */
@@ -193,6 +197,7 @@ export const qishuiProvider: Provider = {
       );
     }
     const data = rec(r.data);
+    warmCache(key, str(data.url));
     return {
       url: str(data.url),
       bitrate: 128000,

@@ -13,6 +13,9 @@ const FALLBACK: AppSettings = {
   eqEnabled: false,
   eqGains: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
   eqPreset: "平直",
+  closeToTray: true,
+  trayHintShown: false,
+  mediaCacheLimitMb: 1024,
 };
 
 type SettingsStore = {

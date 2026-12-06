@@ -3,6 +3,8 @@ import {
   kugouArtist,
   kugouArtistAlbums,
   kugouArtistSongs,
+  kugouCommentSend,
+  kugouComments,
   kugouLike,
   kugouLikes,
   kugouLoginStatus,
@@ -21,6 +23,7 @@ import {
 } from "../kugou/client";
 import type { KugouSong } from "../kugou/types";
 import { loadSettings } from "../settings";
+import { cacheKey, cachedUrl, warmCache } from "../cache/warm";
 import { albumsFromTracks, artistsFromTracks } from "./derive";
 import { trackId, type Album, type Artist, type Lyrics, type Playlist, type Provider, type Stream, type Toplist, type Track } from "./types";
 
@@ -76,7 +79,7 @@ export const kugouProvider: Provider = {
   id: "kugou",
   label: "酷狗",
   accent: "#2f9bf0",
-  capabilities: ["search", "stream", "lyrics", "album", "artist", "artistSongs", "playlist", "myPlaylists", "likeList", "like", "discover", "toplists", "toplistTracks", "login"],
+  capabilities: ["search", "stream", "lyrics", "album", "artist", "artistSongs", "playlist", "myPlaylists", "likeList", "like", "comments", "commentSend", "discover", "toplists", "toplistTracks", "login"],
 
   async search(
     query,
@@ -96,8 +99,12 @@ export const kugouProvider: Provider = {
   },
 
   async stream(nativeId): Promise<Stream> {
+    const key = cacheKey("kugou", nativeId);
+    const hit = await cachedUrl(key);
+    if (hit) return { url: hit, bitrate: 0, level: "缓存", trial: false, expiresAt: null };
     const result = await kugouStreamUrl(Number(nativeId), kugouQuality());
     if (!result.ok) throw new Error(result.message ?? FAILURE_TEXT[result.reason] ?? "酷狗取流失败");
+    warmCache(key, result.url);
     return {
       url: result.url,
       bitrate: result.br,
@@ -259,5 +266,14 @@ export const kugouProvider: Provider = {
 
   async logout() {
     return kugouLogout();
+  },
+  async comments(nativeId, cursor = "", limit = 20) {
+    const page = await kugouComments(Number(nativeId), cursor, limit);
+    if (!page) throw new Error("酷狗评论加载失败");
+    return page;
+  },
+
+  async commentSend(nativeId, text) {
+    return kugouCommentSend(Number(nativeId), text);
   },
 };

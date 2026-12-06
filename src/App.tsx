@@ -6,10 +6,13 @@ import { Notice } from "./ui/Notice";
 import { useView } from "./app/view";
 import { useAudioSync } from "./features/player/useAudioSync";
 import { useHotkeys } from "./features/player/useHotkeys";
+import { useTray } from "./app/useTray";
 import { LyricBridge } from "./app/LyricBridge";
 import { hideSplash, splashHeld } from "./features/boot/splash";
 import { useSettings } from "./features/settings/store";
 import { usePlayer } from "./features/player/store";
+import { useCommentPanel } from "./app/commentPanel";
+import { CommentPanel } from "./ui/CommentPanel";
 import { useLocal } from "./features/local/store";
 import { Wallpaper } from "./features/wallpaper/Wallpaper";
 import { usePlatformLikes } from "./features/library/likes";
@@ -45,6 +48,7 @@ export default function App() {
   const refreshLikes = usePlatformLikes((s) => s.refresh);
   useAudioSync();
   useHotkeys();
+  useTray();
 
   useEffect(() => {
     void init();
@@ -122,7 +126,17 @@ export default function App() {
       <main className="main">{page}</main>
       <LyricBridge />
       <Playbar />
+      <CommentShell />
       <Notice />
     </div>
     );
+}
+
+/** 评论面板挂在这里：播放条与播放页都只负责切换开关。 */
+function CommentShell() {
+  const open = useCommentPanel((s) => s.open);
+  const setOpen = useCommentPanel((s) => s.setOpen);
+  const track = usePlayer((s) => s.track);
+  if (!open) return null;
+  return <CommentPanel track={track} onClose={() => setOpen(false)} />;
 }

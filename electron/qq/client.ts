@@ -1018,6 +1018,15 @@ export async function qqDaily(): Promise<QqSong[]> {
   }
 }
 
+/** 按 songmid 反查数字 id（评论接口只认数字 id）。查不到返回 0。 */
+export function qqSongIdOfMid(songmid: string): number {
+  if (!songmid) return 0
+  for (const [id, row] of songIndex) {
+    if (row.songmid === songmid) return id
+  }
+  return 0
+}
+
 /** "我喜欢的音乐" on this account. */
 /**
  * 按 songmid 写收藏。

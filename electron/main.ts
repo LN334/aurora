@@ -11,8 +11,18 @@ import { addLocalDirs, initLocalIpc } from "./local/ipc";
 import { serveMediaProtocol } from "./media/protocol";
 import { serveRemoteProtocol } from "./remote/protocol";
 import { initSettingsIpc } from "./settings-ipc";
+import { initCacheIpc } from "./cache/ipc";
 import { currentUpdateState, initUpdater } from "./updater";
-import { currentLyricWindow, initLyricWindow, openLyricWindow, setLyricLockedForShot } from "./lyric";
+import {
+  closeLyricWindow,
+  currentLyricWindow,
+  initLyricWindow,
+  lyricOpen,
+  openLyricWindow,
+  setLyricLockedForShot
+} from "./lyric";
+import { createTray, destroyTray, hasTray, installThumbar, refreshTrayMenu, showTrayBalloon, type MediaCommand } from "./tray";
+import { loadSettings, saveSettings } from "./settings";
 
 // 与旧版 Aurora 的 productName 相同，默认会共用 %APPDATA%\aurora-player，
 // 两边的 settings.json、壁纸配置、缓存会互相覆盖。开发期必须先隔开。
@@ -21,6 +31,47 @@ app.setPath("userData", path.join(app.getPath("appData"), "Aurora2"));
 boot("main-loaded");
 /** 桌面歌词窗要把播放命令转回主窗，所以这里留一份主窗引用。 */
 let mainWin: BrowserWindow | null = null;
+/** 用户点了退出（托盘菜单、系统关窗）时为 true，close 不再拦。 */
+let quitting = false;
+/** 渲染层报告的播放状态，任务栏缩略图按钮据此换图标。 */
+let playing = false;
+
+function showWindow(): void {
+  if (!mainWin || mainWin.isDestroyed()) return;
+  if (mainWin.isMinimized()) mainWin.restore();
+  mainWin.show();
+  mainWin.focus();
+}
+
+function toggleWindow(): void {
+  if (!mainWin || mainWin.isDestroyed()) return;
+  // 最小化也算「看不见」：点托盘应当把它叫回来，而不是再藏一次。
+  if (mainWin.isVisible() && !mainWin.isMinimized()) mainWin.hide();
+  else showWindow();
+  refreshTrayMenu(trayHandlers());
+}
+
+function commandToPlayer(command: MediaCommand): void {
+  if (mainWin && !mainWin.isDestroyed()) mainWin.webContents.send("tray:command", command);
+}
+
+function trayHandlers() {
+  return {
+    toggleWindow,
+    isWindowVisible: () =>
+      Boolean(mainWin && !mainWin.isDestroyed() && mainWin.isVisible() && !mainWin.isMinimized()),
+    command: commandToPlayer,
+    lyricOpen,
+    toggleLyric: () => {
+      if (lyricOpen()) closeLyricWindow();
+      else openLyricWindow();
+    },
+    quit: () => {
+      quitting = true;
+      app.quit();
+    }
+  };
+}
 const isDev = process.argv.includes("--dev");
 const captureArg = process.argv.find((a) => a.startsWith("--capture="));
 const capturePath = captureArg?.slice("--capture=".length);
@@ -277,8 +328,14 @@ if (!app.requestSingleInstanceLock()) {
     initLocalIpc();
     initProviderIpc();
     initSettingsIpc();
+    initCacheIpc();
     initUpdater();
     initLyricWindow(() => mainWin);
+    createTray(trayHandlers());
+    ipcMain.on("tray:playing", (_e, value: unknown) => {
+      playing = value === true;
+      if (mainWin && !mainWin.isDestroyed()) installThumbar(mainWin, playing, commandToPlayer);
+    });
     // 关于页要能把自己的数据目录打开，用户才好清缓存/备份
     ipcMain.handle("app:openUserData", () => shell.openPath(app.getPath("userData")));
     ipcMain.handle("app:openExternal", (_e, url: unknown) => {
@@ -335,7 +392,37 @@ if (!app.requestSingleInstanceLock()) {
     boot("creating-window");
     const win = createMainWindow(isDev);
     mainWin = win;
+    installThumbar(win, playing, commandToPlayer);
+    win.on("close", (event) => {
+      if (quitting || !hasTray() || !loadSettings().closeToTray) return;
+      event.preventDefault();
+      win.hide();
+      refreshTrayMenu(trayHandlers());
+      if (!loadSettings().trayHintShown) {
+        saveSettings({ trayHintShown: true });
+        showTrayBalloon("Aurora 仍在运行", "窗口已收进托盘，点击托盘图标可以叫回来。");
+      }
+    });
     boot("window-created");
+    // 调试用：证明「关窗进托盘」——记一次状态，模拟点关闭，再记一次。
+    const trayProbe = process.argv.find((a) => a.startsWith("--tray-probe="))?.slice("--tray-probe=".length);
+    if (trayProbe) {
+      setTimeout(() => {
+        const before = {
+          hasTray: hasTray(),
+          visible: mainWin?.isVisible() ?? null,
+          closeToTray: loadSettings().closeToTray
+        };
+        mainWin?.close();
+        setTimeout(() => {
+          const after = { hasTray: hasTray(), visible: mainWin?.isVisible() ?? null };
+          fs.writeFileSync(trayProbe, JSON.stringify({ before, after }, null, 2), "utf8");
+          quitting = true;
+          app.exit(0);
+        }, 1500);
+      }, 2500);
+      return;
+    }
     win.webContents.on("did-fail-load", (_e, code, desc, url) => boot("did-fail-load " + code + " " + desc + " " + url));
     win.webContents.on("render-process-gone", (_e, d) => boot("render-gone " + JSON.stringify(d)));
     if (capturePath) void captureAndExit(win, capturePath);
@@ -344,7 +431,12 @@ if (!app.requestSingleInstanceLock()) {
     });
   });
 
+  app.on("before-quit", () => {
+    quitting = true;
+  });
+  app.on("will-quit", () => destroyTray());
   app.on("window-all-closed", () => {
-    if (process.platform !== "darwin") app.quit();
+    // 有托盘时关闭窗口只是收起来，真正退出走托盘菜单。
+    if (process.platform !== "darwin" && !hasTray()) app.quit();
   });
 }

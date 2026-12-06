@@ -47,6 +47,7 @@
       "buildResources": "build"
     },
     "files": [
+      "assets/**/*",
       "dist/**/*",
       "dist-electron/**/*",
       "build/icon.png",
