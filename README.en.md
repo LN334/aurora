@@ -34,7 +34,7 @@ On first launch a platform selection page appears. Platforms left unticked do no
 
 **Search.** Enabled platforms are queried in parallel and results are interleaved. Songs, artists and albums are separate categories; entries within a category are deduplicated by title and lead artist, and the same track across platforms collapses into one row. The search box keeps the last twelve queries; ↑ ↓ move between results, Enter opens the first item of the active category, and "View all results" opens a dedicated results page.
 
-**Playback.** The queue can be inspected and jumped through. Playback modes are sequential, repeat-all, repeat-one and shuffle; speed and volume are adjustable. Audio quality has four levels (standard, higher, very high, lossless); a platform that lacks the level degrades automatically and the playbar reports the level actually obtained.
+**Playback.** The queue can be inspected and jumped through. Playback modes are sequential, repeat-all, repeat-one and shuffle; speed and volume are adjustable. Audio quality has eight levels (standard, higher, very high, lossless, Hi-Res, surround, immersive, master); a platform that lacks the level degrades automatically and the playbar reports the level actually obtained.
 
 **Charts.** Platform charts are shown as published. The Aurora combined chart converts ranks from multiple charts into points, weighted by the configured platform priority, and covers ten categories: overall, new, rising, rap, electronic, guofeng, ACG, variety, classical and foreign.
 
@@ -43,6 +43,14 @@ On first launch a platform selection page appears. Platforms left unticked do no
 **Lyrics.** The now-playing page shows line-by-line lyrics with a per-line sweep and click-to-seek. Desktop lyrics run in a separate transparent, always-on-top window: the locked state passes mouse input through and reveals a control bar on hover; window position persists across restarts, and the window hides while the main window is fullscreen.
 
 **Equalizer.** Ten bands spanning ±12 dB, five built-in presets and a live spectrum. Applies to all online and local audio once enabled.
+
+**Downloads.** Any track can be downloaded from its context menu into the music folder; playback prefers the local file, so downloaded tracks keep working offline. Settings → Playback → Downloads shows progress, reveals files and removes entries.
+
+**System media controls.** MediaSession integration: the Windows media flyout, keyboard media keys and Bluetooth headset buttons read the track, artwork and position, and can play, skip and seek.
+
+**Playlists.** Create a playlist and add tracks to your own playlists on the same platform; the context menu offers add-to-playlist, download and copy title.
+
+**Diagnostics.** Settings lists the disk usage of the online cache, cover cache and logs, and exports a diagnostics report that never includes credentials.
 
 **Background.** Local images, video, and subscribed Wallpaper Engine scene packages (Steam edition). Overlay opacity and blur radius are adjustable.
 
@@ -90,6 +98,8 @@ Search and streaming themselves still contact platform servers; the list above d
 - The interface is Chinese only.
 - Translated lyrics depend on platform data; some tracks provide the original text only.
 - QQ Music, Kugou Music and Qishui Music cannot stream without a login.
+- Downloads keep the original file as delivered: no transcoding, and a failed download restarts from the beginning.
+- Tracks can only be added to your own playlists on the same platform; cross-platform adds are not supported upstream.
 
 ## Development
 
