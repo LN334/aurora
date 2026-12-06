@@ -58,6 +58,8 @@ export function TrackList({
       {rows.map((tk, row) => {
         const marks = marksOf ? (marksOf(tk) ?? "—") : null;
         const liked = likes.some((t) => t.id === tk.id);
+        /* B 站的「歌手」是 UP 主，不是任何平台的歌手实体；按名字兜底只会搜到同名的别人。 */
+        const artistLinked = tk.source !== "bilibili";
         return (
           <div className="track-row clickable" key={tk.id} onClick={() => playAt(row)}>
             <span className="tr-main">
@@ -72,26 +74,30 @@ export function TrackList({
                 >
                   {tk.title}
                 </button>
-                <button
-                  className="tr-artist tr-link"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    open({
-                      kind: "artist",
-                      id: tk.artistId ? tk.source + ":" + tk.artistId : undefined,
-                      name: tk.artist.split(" / ")[0],
-                      provider: tk.source,
-                    });
-                  }}
-                >
-                  {tk.artist}
-                </button>
+                {artistLinked ? (
+                  <button
+                    className="tr-artist tr-link"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      open({
+                        kind: "artist",
+                        id: tk.artistId ? tk.source + ":" + tk.artistId : undefined,
+                        name: tk.artist.split(" / ")[0],
+                        provider: tk.source,
+                      });
+                    }}
+                  >
+                    {tk.artist}
+                  </button>
+                ) : (
+                  <span className="tr-artist">{tk.artist}</span>
+                )}
               </span>
             </span>
 
             {marks ? (
               <span className="tr-marks">{marks}</span>
-            ) : (
+            ) : tk.album ? (
               <button
                 className="tr-album tr-link"
                 onClick={(e) => {
@@ -106,6 +112,9 @@ export function TrackList({
               >
                 {tk.album}
               </button>
+            ) : (
+              /* 没有专辑名的（B 站视频）留个占位，免得列宽塌掉 */
+              <span className="tr-album" />
             )}
 
             <SourceTags sources={tk.sources ?? [tk.source]} />
