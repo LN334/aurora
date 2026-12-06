@@ -74,6 +74,12 @@ export const useSearch = create<SearchStore>((set, get) => ({
   open: false,
 
   setQ: (q) => {
+    /* 同一个词不重跑：防抖、点历史、回车可能各喊一次，结果还在就不必再问上游。 */
+    const current = get();
+    if (q === current.q) {
+      if (q && !current.open) set({ open: true });
+      return;
+    }
     set({ q, open: q.length > 0 });
     if (!q) {
       set({ songs: [], artists: [], albums: [], loading: false, error: null });

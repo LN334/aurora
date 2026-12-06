@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Icon } from "../ui/Icon";
 import { AuroraMark } from "../ui/AuroraMark";
 import { SEARCH_TABS, useSearch } from "../features/search/store";
+import { clearHistory, loadHistory, push, saveHistory } from "../features/search/history";
 import { useView } from "./view";
 import { usePlayer } from "../features/player/store";
 import { SOURCE_COLOR, SOURCE_LABEL, fmtDuration } from "../features/library/model";
@@ -10,6 +11,8 @@ const win = window.aurora?.window;
 
 export function Topbar() {
   const [input, setInput] = useState("");
+  const [history, setHistory] = useState<string[]>(() => loadHistory());
+  const [focused, setFocused] = useState(false);
   const q = useSearch((s) => s.q);
   const open = useSearch((s) => s.open);
   const loading = useSearch((s) => s.loading);
@@ -37,6 +40,17 @@ export function Topbar() {
   }, [input, setQ]);
 
   const showPanel = open && q.length > 0;
+  /* 空输入且输入框聚焦时给历史，填上一个词后就让位给结果 */
+  const showHistory = focused && input.trim().length === 0 && history.length > 0;
+
+  /* 一次成功搜索记一条历史；输入过程中的中间态不记。 */
+  useEffect(() => {
+    if (loading || !q) return;
+    if (songs.length + artists.length + albums.length === 0) return;
+    const next = push(loadHistory(), q);
+    saveHistory(next);
+    setHistory((prev) => (prev[0] === next[0] && prev.length === next.length ? prev : next));
+  }, [loading, q, songs.length, artists.length, albums.length]);
 
   return (
     <header className="topbar drag">
@@ -73,7 +87,11 @@ export function Topbar() {
             placeholder="搜索歌曲、歌手、专辑"
             value={input}
             onChange={(e) => setInput(e.target.value)}
-            onFocus={() => input.trim() && setQ(input.trim())}
+            onFocus={() => {
+              setFocused(true);
+              if (input.trim()) setQ(input.trim());
+            }}
+            onBlur={() => setFocused(false)}
             onKeyDown={(e) => {
               if (e.key === "Escape") {
                 setInput("");
@@ -90,6 +108,41 @@ export function Topbar() {
             }}
           />
         </label>
+
+        {showHistory && (
+          <>
+            <div className="search-backdrop" onClick={() => setFocused(false)} />
+            <div className="search-pop sp-history">
+              <div className="sp-h-head">
+                <span>最近搜索</span>
+                <button
+                  className="sp-h-clear"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => {
+                    clearHistory();
+                    setHistory([]);
+                  }}
+                >
+                  清空
+                </button>
+              </div>
+              {history.map((word) => (
+                <button
+                  key={word}
+                  className="sp-h-item"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => {
+                    setInput(word);
+                    setQ(word);
+                  }}
+                >
+                  <Icon name="search" size={13} />
+                  <span className="sp-h-word">{word}</span>
+                </button>
+              ))}
+            </div>
+          </>
+        )}
 
         {showPanel && (
           <>
