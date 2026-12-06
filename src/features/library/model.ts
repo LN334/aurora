@@ -43,6 +43,8 @@ export type Track = {
 export type Playlist = {
   sources?: SourceId[];
   id: string;
+  /** 平台自己的歌单 id，写操作（加歌）要原样带回去。 */
+  nativeId?: string;
   name: string;
   creator: string;
   count: number;

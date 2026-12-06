@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { loadTrack, pauseAudio, playAudio, seekAudio, setRate, setVolume } from "./engine";
+import { bindMediaSession } from "./mediaSession";
 import { applyEq } from "./eq";
 import { saveLast } from "./persist";
 import { useSettings } from "../settings/store";
@@ -65,4 +66,9 @@ export function useAudioSync() {
     }, 5000);
     return () => window.clearInterval(timer);
   }, [remember]);
+
+  /* 系统媒体控制：接一次就够，之后的状态变化由它自己订阅 store。 */
+  useEffect(() => {
+    bindMediaSession();
+  }, []);
 }

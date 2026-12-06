@@ -170,7 +170,11 @@ export type Capability =
   /** 收藏的专辑（要登录）。 */
   | "myAlbums"
   /** 关注的艺人（要登录）。 */
-  | "myArtists";
+  | "myArtists"
+  /** 新建歌单（要登录）。 */
+  | "playlistCreate"
+  /** 往自建歌单加歌（要登录）。 */
+  | "playlistAdd";
 
 export type Result<T> =
   | { ok: true; data: T }
@@ -209,6 +213,10 @@ export interface Provider {
   stream?(nativeId: string, meta?: StreamMeta): Promise<Stream>;
   lyrics?(nativeId: string): Promise<Lyrics>;
   myPlaylists?(): Promise<Playlist[]>;
+  /** 新建歌单。未登录或上游拒绝回 null。 */
+  playlistCreate?(name: string): Promise<Playlist | null>;
+  /** 往自建歌单加歌。未登录或上游拒绝回 false。 */
+  playlistAdd?(nativeId: string, songIds: string[]): Promise<boolean>;
   playlistTracks?(nativeId: string): Promise<Track[]>;
   dailyRecommend?(): Promise<Track[]>;
   privateFm?(limit?: number): Promise<Track[]>;

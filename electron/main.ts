@@ -12,6 +12,8 @@ import { serveMediaProtocol } from "./media/protocol";
 import { serveRemoteProtocol } from "./remote/protocol";
 import { initSettingsIpc } from "./settings-ipc";
 import { initCacheIpc } from "./cache/ipc";
+import { initDiagnosticsIpc } from "./diagnostics";
+import { initDownloadIpc } from "./downloads";
 import { currentUpdateState, initUpdater } from "./updater";
 import {
   closeLyricWindow,
@@ -353,6 +355,8 @@ if (!debugRun && !app.requestSingleInstanceLock()) {
     initProviderIpc();
     initSettingsIpc();
     initCacheIpc();
+    initDiagnosticsIpc();
+    initDownloadIpc();
     initUpdater();
     initLyricWindow(() => mainWin);
     createTray(trayHandlers());

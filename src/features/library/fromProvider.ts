@@ -50,6 +50,7 @@ export function artistFromProvider(a: ProviderArtist): Artist {
 export function playlistFromProvider(p: ProviderPlaylist): Playlist {
   return {
     id: p.id,
+    nativeId: p.nativeId,
     name: p.name,
     creator: p.creator,
     count: p.count,

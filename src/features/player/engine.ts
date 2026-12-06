@@ -108,7 +108,16 @@ export async function loadTrack(track: Track): Promise<boolean> {
   let url: string | null = null;
   let level: string | null = null;
   const failures: { provider: SourceId; message: string }[] = [];
+
+  /* 下载过的先读本地文件：断网也能放，且不必再向平台要地址。 */
+  const local = await window.aurora?.download?.local(track.id).catch(() => null);
+  if (local) {
+    url = local;
+    level = "本地";
+  }
+
   for (const c of candidates) {
+    if (url) break;
     const res = await api.call<{ url: string; level?: string }>(c.provider, "stream", [
       c.nativeId,
       { title: track.title, artist: track.artist }

@@ -3,6 +3,7 @@ import { useWallpaper } from "../features/wallpaper/store";
 import { useSettings } from "../features/settings/store";
 import { useView } from "../app/view";
 import { useAccounts } from "../features/account/useAccounts";
+import { useDownloads } from "../features/downloads/store";
 import { SOURCE_COLOR, SOURCE_LABEL, type SourceId } from "../features/library/model";
 import type { NeteaseQuality, UpdateState, WallpaperItem } from "../bridge/env";
 
@@ -162,6 +163,12 @@ const CACHE_LIMITS = [
   { value: 2048, label: "2 GB" }
 ];
 
+interface StorageItem {
+  key: string;
+  label: string;
+  bytes: number;
+}
+
 function formatMb(bytes: number): string {
   const mb = bytes / (1024 * 1024);
   return mb >= 1024 ? (mb / 1024).toFixed(1) + " GB" : Math.round(mb) + " MB";
@@ -171,9 +178,11 @@ function Playback() {
   const value = useSettings((s) => s.value);
   const patch = useSettings((s) => s.patch);
   const [cacheStats, setCacheStats] = useState<{ entries: number; bytes: number; limitBytes: number } | null>(null);
+  const dlRows = useDownloads((s) => s.rows);
 
   useEffect(() => {
     void window.aurora?.cache.stats().then(setCacheStats);
+    useDownloads.getState().init();
   }, []);
 
   return (
@@ -246,6 +255,41 @@ function Playback() {
       </section>
 
       <section className="panel">
+        <div className="panel-title">下载</div>
+        <div className="cache-row">
+          <span className="cache-text">
+            {dlRows.length === 0 ? "还没有下载" : "共 " + dlRows.length + " 首，默认存在音乐文件夹的 Aurora 目录"}
+          </span>
+          <button className="ghost-btn" data-act="download-dir" onClick={() => void window.aurora?.download.openDir()}>
+            打开文件夹
+          </button>
+        </div>
+        {dlRows.slice(0, 6).map((row) => (
+          <div className="cache-row" key={row.key}>
+            <span className="cache-text">
+              {row.title +
+                " · " +
+                (row.state === "done"
+                  ? formatMb(row.bytes)
+                  : row.state === "failed"
+                    ? "失败"
+                    : row.state === "pending"
+                      ? "排队中"
+                      : formatMb(row.bytes) + " / 下载中")}
+            </span>
+            <span className="dl-acts">
+              {row.state === "done" && (
+                <button className="ghost-btn" onClick={() => void window.aurora?.download.reveal(row.key)}>
+                  定位
+                </button>
+              )}
+              <button className="ghost-btn" onClick={() => useDownloads.getState().remove(row.key)}>
+                移除
+              </button>
+            </span>
+          </div>
+        ))}
+        <div className="panel-desc">下载的曲目直接读本地文件，断网也能播放。</div>
         <div className="panel-title">在线缓存</div>
         <div className="cache-row">
           <span className="cache-text">
@@ -378,10 +422,13 @@ function About() {
   const platform = window.aurora?.platform;
   const [version, setVersion] = useState("—");
   const [upd, setUpd] = useState<UpdateState>({ status: "idle" });
+  const [storage, setStorage] = useState<{ totalBytes: number; items: StorageItem[] } | null>(null);
+  const [diag, setDiag] = useState("");
 
   useEffect(() => {
     void window.aurora?.app.version().then(setVersion);
     void window.aurora?.updater.get().then(setUpd);
+    void window.aurora?.app.storage().then(setStorage);
     return window.aurora?.updater.onState(setUpd);
   }, []);
 
@@ -458,6 +505,39 @@ function About() {
         )}
       </section>
 
+      <section className="panel">
+        <div className="panel-title">存储</div>
+        <div className="cache-row">
+          <span className="cache-text">
+            {storage ? "数据目录已用 " + formatMb(storage.totalBytes) : "正在读取用量"}
+          </span>
+          <button
+            className="ghost-btn"
+            data-act="diagnostics"
+            onClick={() => {
+              void window.aurora?.app.diagnostics().then((file) => {
+                setDiag(file ? "已导出 " + file.split(/[\\/]/).pop() : "导出失败");
+              });
+            }}
+          >
+            导出诊断
+          </button>
+        </div>
+        {storage && (
+          <div className="storage-list">
+            {storage.items.map((item) => (
+              <div className="storage-item" key={item.key}>
+                <span>{item.label}</span>
+                <span>{formatMb(item.bytes)}</span>
+              </div>
+            ))}
+          </div>
+        )}
+        <div className="panel-desc">
+          {diag ||
+            "导出内容含版本、平台、启用的音源、存储占用与最近日志，不含登录凭据。在线缓存可在「播放」页清除。"}
+        </div>
+      </section>
       <section className="panel">
         <div className="panel-title">本地</div>
         <div className="about-acts">

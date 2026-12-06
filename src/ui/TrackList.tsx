@@ -1,10 +1,11 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useView, type DetailRef } from "../app/view";
 import { SOURCE_COLOR, SOURCE_LABEL, fmtDuration, type SourceId, type Track } from "../features/library/model";
 import { mergeTracks } from "../features/library/merge";
 import { usePlayer } from "../features/player/store";
 import { Cover } from "./Cover";
 import { Icon } from "./Icon";
+import { TrackMenu } from "./TrackMenu";
 
 export type TrackOpen = (ref: DetailRef) => void;
 
@@ -41,6 +42,7 @@ export function TrackList({
   const like = usePlayer((s) => s.like);
   /* 不给外部传也能点：跳详情是列表的默认行为，页面不必逐个记得接线 */
   const openDetail = useView((s) => s.openDetail);
+  const [menu, setMenu] = useState<{ x: number; y: number; track: Track } | null>(null);
 
   /* 同一首歌几家都有就并成一行：多出来的平台只是加一枚来源标记 */
   const rows = useMemo(() => mergeTracks(tracks), [tracks]);
@@ -61,7 +63,15 @@ export function TrackList({
         /* B 站的「歌手」是 UP 主，不是任何平台的歌手实体；按名字兜底只会搜到同名的别人。 */
         const artistLinked = tk.source !== "bilibili";
         return (
-          <div className="track-row clickable" key={tk.id} onClick={() => playAt(row)}>
+          <div
+            className="track-row clickable"
+            key={tk.id}
+            onClick={() => playAt(row)}
+            onContextMenu={(event) => {
+              event.preventDefault();
+              setMenu({ x: event.clientX, y: event.clientY, track: tk });
+            }}
+          >
             <span className="tr-main">
               <Cover seed={tk.title} src={tk.cover} size={34} radius={7} />
               <span className="tr-text">
@@ -132,6 +142,7 @@ export function TrackList({
           </div>
         );
       })}
+      {menu && <TrackMenu track={menu.track} x={menu.x} y={menu.y} onClose={() => setMenu(null)} />}
     </div>
   );
 }

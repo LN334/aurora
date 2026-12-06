@@ -71,6 +71,17 @@ export type ProviderArtist = {
   briefDesc?: string;
 };
 
+export type DownloadRow = {
+  key: string;
+  title: string;
+  artist: string;
+  file: string;
+  bytes: number;
+  state: "pending" | "downloading" | "done" | "failed";
+  error?: string;
+  at: number;
+};
+
 export type ProviderPlaylist = {
   id: string;
   provider: ProviderId;
@@ -281,11 +292,25 @@ declare global {
         onCommand: (cb: (command: "toggle" | "next" | "prev") => void) => () => void;
         setPlaying: (playing: boolean) => void;
       };
+      download: {
+        list: () => Promise<DownloadRow[]>;
+        start: (request: { key: string; provider: string; nativeId: string; title: string; artist: string }) => Promise<boolean>;
+        local: (key: string) => Promise<string | null>;
+        remove: (key: string) => Promise<boolean>;
+        openDir: () => Promise<string>;
+        reveal: (key: string) => Promise<void>;
+        onState: (cb: (rows: DownloadRow[]) => void) => () => void;
+      };
       app: {
         openUserData: () => Promise<string>;
         openLogs: () => Promise<string>;
         openExternal: (url: string) => Promise<void>;
         version: () => Promise<string>;
+        storage: () => Promise<{
+          totalBytes: number;
+          items: { key: string; label: string; bytes: number }[];
+        }>;
+        diagnostics: () => Promise<string>;
         log: (scope: string, message: string) => Promise<void>;
       };
     };

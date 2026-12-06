@@ -83,6 +83,8 @@ const capabilities: Capability[] = [
   "stream",
   "lyrics",
   "myPlaylists",
+  "playlistCreate",
+  "playlistAdd",
   "playlistTracks",
   "dailyRecommend",
   "privateFm",
@@ -169,6 +171,25 @@ export const neteaseProvider: Provider = {
   async myPlaylists(): Promise<Playlist[]> {
     const list = await nd.neteaseMyPlaylists();
     return list.map(toPlaylist);
+  },
+
+  async playlistCreate(name: string): Promise<Playlist | null> {
+    const created = await nd.neteasePlaylistCreate(name);
+    if (!created) return null;
+    return {
+      id: trackId("netease", created.id),
+      provider: "netease",
+      nativeId: String(created.id),
+      name: created.name,
+      creator: "",
+      cover: null,
+      count: 0,
+      owned: true,
+    };
+  },
+
+  async playlistAdd(nativeId: string, songIds: string[]): Promise<boolean> {
+    return nd.neteasePlaylistAddTracks(Number(nativeId), songIds.map(Number));
   },
 
   async playlistTracks(nativeId): Promise<Track[]> {

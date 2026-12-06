@@ -346,3 +346,13 @@ input[type="range"]::-webkit-slider-thumb {
 
 .cache-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
 .cache-text { font-size: 13px; color: var(--text-2); }
+
+.storage-list { margin: 2px 0 10px; }
+.storage-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 5px 0; font-size: 12.5px; color: var(--text-3); }
+.storage-item span:last-child { font-variant-numeric: tabular-nums; color: var(--text-2); }
+
+.dl-acts {
+  display: flex;
+  flex: none;
+  gap: 8px;
+}

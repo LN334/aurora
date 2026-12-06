@@ -118,11 +118,26 @@ contextBridge.exposeInMainWorld("aurora", {
   provider,
   updater,
   settings,
+  download: {
+    list: () => ipcRenderer.invoke("download:list"),
+    start: (request: unknown) => ipcRenderer.invoke("download:start", request),
+    local: (key: string) => ipcRenderer.invoke("download:local", key),
+    remove: (key: string) => ipcRenderer.invoke("download:remove", key),
+    openDir: () => ipcRenderer.invoke("download:openDir"),
+    reveal: (key: string) => ipcRenderer.invoke("download:reveal", key),
+    onState: (cb: (rows: unknown[]) => void) => {
+      const handler = (_e: unknown, rows: unknown[]) => cb(rows);
+      ipcRenderer.on("download:state", handler as never);
+      return () => ipcRenderer.removeListener("download:state", handler as never);
+    },
+  },
   app: {
     openUserData: () => ipcRenderer.invoke("app:openUserData"),
     openLogs: () => ipcRenderer.invoke("app:openLogs"),
     openExternal: (url: string) => ipcRenderer.invoke("app:openExternal", url),
     version: () => ipcRenderer.invoke("app:version"),
+    storage: () => ipcRenderer.invoke("app:storage"),
+    diagnostics: () => ipcRenderer.invoke("app:diagnostics"),
     log: (scope: string, message: string) => ipcRenderer.invoke("app:log", scope, message),
   },
 });
