@@ -3,7 +3,7 @@ import { useWallpaper } from "../features/wallpaper/store";
 import { useSettings } from "../features/settings/store";
 import { useView } from "../app/view";
 import { useAccounts } from "../features/account/useAccounts";
-import { SOURCE_LABEL, type SourceId } from "../features/library/model";
+import { SOURCE_COLOR, SOURCE_LABEL, type SourceId } from "../features/library/model";
 import type { NeteaseQuality, UpdateState, WallpaperItem } from "../bridge/env";
 
 function urlFor(id: string) {
@@ -316,10 +316,13 @@ function Sources() {
         <div className="src-list">
           {value.providerOrder.map((id, i) => {
             const acct = id === "local" ? undefined : accounts[id];
+            /* B 站只有搜索与播放，没有账号体系，说「读取中…」会一直读不完。 */
             const state =
               id === "local"
                 ? "本地文件"
-                : acct === undefined
+                : id === "bilibili"
+                  ? "免登录"
+                  : acct === undefined
                   ? "读取中…"
                   : acct === null
                     ? "未接入"
@@ -330,7 +333,10 @@ function Sources() {
             return (
               <div className={"src-row" + (on ? "" : " off")} key={id}>
                 <span className="src-order">{i + 1}</span>
-                <span className={"src-dot src-" + id} />
+                <span
+                  className="src-dot"
+                  style={{ background: SOURCE_COLOR[id as SourceId] }}
+                />
                 <span className="src-name">{SOURCE_LABEL[id as SourceId]}</span>
                 <span className="src-state">
                   <span>{on ? state : "已停用"}</span>
