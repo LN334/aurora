@@ -1,8 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 import { Icon } from "../ui/Icon";
 import { AuroraMark } from "../ui/AuroraMark";
 import { SEARCH_TABS, useSearch } from "../features/search/store";
 import { clearHistory, loadHistory, push, saveHistory } from "../features/search/history";
+import { step } from "../features/search/nav";
 import { useView } from "./view";
 import { usePlayer } from "../features/player/store";
 import { SOURCE_COLOR, SOURCE_LABEL, fmtDuration } from "../features/library/model";
@@ -13,6 +15,7 @@ export function Topbar() {
   const [input, setInput] = useState("");
   const [history, setHistory] = useState<string[]>(() => loadHistory());
   const [focused, setFocused] = useState(false);
+  const popRef = useRef<HTMLDivElement>(null);
   const q = useSearch((s) => s.q);
   const open = useSearch((s) => s.open);
   const loading = useSearch((s) => s.loading);
@@ -52,6 +55,45 @@ export function Topbar() {
     setHistory((prev) => (prev[0] === next[0] && prev.length === next.length ? prev : next));
   }, [loading, q, songs.length, artists.length, albums.length]);
 
+  /**
+   * 上下键在结果行之间挪焦点。行是 button，聚焦后回车即原生 click，
+   * 所以这里不必自己再处理回车（只有输入框里的回车要「放第一首」）。
+   */
+  const onSearchKey = (e: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      const rows = popRef.current?.querySelectorAll<HTMLButtonElement>(".sp-row");
+      if (!rows || rows.length === 0) return;
+      e.preventDefault();
+      const list = Array.from(rows);
+      const at = list.indexOf(document.activeElement as HTMLButtonElement);
+      const next = step(at, e.key === "ArrowDown" ? 1 : -1, list.length);
+      list[next]?.focus();
+      return;
+    }
+    if (e.key === "Escape") {
+      setInput("");
+      clear();
+      (document.activeElement as HTMLElement | null)?.blur();
+      return;
+    }
+    /* 输入框里的回车放「当前这一栏」的第一条，而不是永远放歌。 */
+    if (e.key !== "Enter" || (e.target as HTMLElement).tagName !== "INPUT") return;
+    if (kind === "song" && songs[0]) {
+      e.preventDefault();
+      playTrack(songs[0]);
+    } else if (kind === "artist" && artists[0]) {
+      e.preventDefault();
+      openDetail({ kind: "artist", id: artists[0].id, name: artists[0].name });
+    } else if (kind === "album" && albums[0]) {
+      e.preventDefault();
+      openDetail({ kind: "album", id: albums[0].id, name: albums[0].name });
+    } else {
+      return;
+    }
+    setInput("");
+    clear();
+  };
+
   return (
     <header className="topbar drag">
       <div className="top-brand">
@@ -80,7 +122,7 @@ export function Topbar() {
         </button>
       </div>
 
-      <div className="search-wrap no-drag">
+      <div className="search-wrap no-drag" onKeyDown={onSearchKey}>
         <label className="search">
           <Icon name="search" size={15} />
           <input
@@ -92,20 +134,6 @@ export function Topbar() {
               if (input.trim()) setQ(input.trim());
             }}
             onBlur={() => setFocused(false)}
-            onKeyDown={(e) => {
-              if (e.key === "Escape") {
-                setInput("");
-                clear();
-                return;
-              }
-              // 回车直接放第一首；省得再挪鼠标
-              if (e.key === "Enter" && songs.length > 0) {
-                e.preventDefault();
-                playTrack(songs[0]);
-                setInput("");
-                clear();
-              }
-            }}
           />
         </label>
 
@@ -147,7 +175,7 @@ export function Topbar() {
         {showPanel && (
           <>
             <div className="search-backdrop" onClick={close} />
-            <div className="search-pop">
+            <div className="search-pop" ref={popRef}>
               <div className="sp-tabs">
                 {SEARCH_TABS.map((tab) => (
                   <button
