@@ -166,6 +166,30 @@ export async function loadTrack(track: Track): Promise<boolean> {
   return true;
 }
 
+/**
+ * 换档重取流。
+ *
+ * 音质是取流参数，换档只能向平台重新要一次地址；进度与播放状态由这里接管，
+ * 不让 loadTrack 的重置把它抹掉。
+ */
+export async function reloadStream(track: Track): Promise<boolean> {
+  const a = audio();
+  const at = a.currentTime;
+  const wasPlaying = usePlayer.getState().playing;
+  const ok = await loadTrack(track);
+  if (!ok) return false;
+  const restore = () => {
+    if (at > 0.2 && Number.isFinite(a.duration) && a.duration > 0) {
+      a.currentTime = Math.min(at, Math.max(0, a.duration - 0.5));
+      usePlayer.getState().setProgress(a.currentTime / a.duration);
+    }
+    if (wasPlaying) playAudio();
+  };
+  if (a.readyState >= 1) restore();
+  else a.addEventListener("loadedmetadata", restore, { once: true });
+  return true;
+}
+
 /** 设置里的目标音量。淡入淡出期间真实 volume 从别处追上来。 */
 let targetVolume = 0.8;
 let fadeTimer: number | null = null;
