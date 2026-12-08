@@ -3,7 +3,7 @@ import { Icon } from "../ui/Icon";
 import { Cover } from "../ui/Cover";
 import { modeOf, usePlayer, type PlayMode } from "../features/player/store";
 import { reloadStream } from "../features/player/engine";
-import type { NeteaseQuality } from "../bridge/env";
+import { targetOf, tiersOf } from "../features/player/quality";
 import { useSettings } from "../features/settings/store";
 import { SOURCE_COLOR, SOURCE_LABEL, fmtDuration } from "../features/library/model";
 import { useView } from "./view";
@@ -22,18 +22,6 @@ const QUALITY_LABEL: Record<string, string> = {
   sky: "沉浸",
   jymaster: "母带",
 };
-
-/** 八档按从低到高排，菜单照这个顺序画。 */
-const QUALITY_LEVELS: { key: NeteaseQuality; label: string; note: string }[] = [
-  { key: "standard", label: "标准", note: "128k" },
-  { key: "higher", label: "较高", note: "192k" },
-  { key: "exhigh", label: "极高", note: "320k" },
-  { key: "lossless", label: "无损", note: "FLAC" },
-  { key: "hires", label: "Hi-Res", note: "高清" },
-  { key: "jyeffect", label: "环绕", note: "音效" },
-  { key: "sky", label: "沉浸", note: "音效" },
-  { key: "jymaster", label: "母带", note: "最高" },
-];
 
 const MODE_LABEL: Record<PlayMode, string> = {
   order: "顺序播放",
@@ -68,7 +56,12 @@ export function Playbar() {
   const toggleMute = usePlayer((s) => s.toggleMute);
   const setView = useView((s) => s.setView);
   const volume = useSettings((s) => s.value.volume);
-  const targetQuality = useSettings((s) => s.value.quality);
+  const byProvider = useSettings((s) => s.value.qualityByProvider);
+  const fallbackQuality = useSettings((s) => s.value.quality);
+  /* 这一档实际从哪家取到，就按那家列档位：母带只出现在网易云上。 */
+  const providerId = usePlayer((s) => s.qualityProvider) ?? track.source;
+  const targetQuality = targetOf(byProvider, fallbackQuality, providerId);
+  const tiers = tiersOf(providerId);
   const patch = useSettings((s) => s.patch);
 
   const [qOpen, setQOpen] = useState(false);
@@ -215,8 +208,8 @@ export function Playbar() {
               <>
                 <div className="q-mask" onClick={() => setQOpen(false)} />
                 <div className="q-menu" role="menu">
-                  <p className="q-head">音质</p>
-                  {QUALITY_LEVELS.map((q) => (
+                  <p className="q-head">音质 · {SOURCE_LABEL[providerId as keyof typeof SOURCE_LABEL] ?? ""}</p>
+                  {tiers.map((q) => (
                     <button
                       key={q.key}
                       className={"q-item" + (q.key === targetQuality ? " on" : "")}
@@ -225,7 +218,9 @@ export function Playbar() {
                       onClick={() => {
                         setQOpen(false);
                         if (q.key === targetQuality) return;
-                        void patch({ quality: q.key }).then(() => void reloadStream(track));
+                        void patch({ qualityByProvider: { ...byProvider, [providerId]: q.key } }).then(() =>
+                          void reloadStream(usePlayer.getState().track),
+                        );
                       }}
                     >
                       <span className="q-name">{q.label}</span>

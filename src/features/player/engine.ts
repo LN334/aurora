@@ -107,6 +107,7 @@ export async function loadTrack(track: Track): Promise<boolean> {
   loadingFor = track.id;
   let url: string | null = null;
   let level: string | null = null;
+  let sourceProvider: string | null = null;
   const failures: { provider: SourceId; message: string }[] = [];
 
   /* 下载过的先读本地文件：断网也能放，且不必再向平台要地址。 */
@@ -114,6 +115,7 @@ export async function loadTrack(track: Track): Promise<boolean> {
   if (local) {
     url = local;
     level = "本地";
+    sourceProvider = "local";
   }
 
   for (const c of candidates) {
@@ -126,6 +128,7 @@ export async function loadTrack(track: Track): Promise<boolean> {
     if (res.ok && res.data.url) {
       url = res.data.url;
       level = res.data.level ?? null;
+      sourceProvider = c.provider;
       break;
     }
     if (!res.ok) failures.push({ provider: c.provider as SourceId, message: res.message });
@@ -138,7 +141,7 @@ export async function loadTrack(track: Track): Promise<boolean> {
   }
 
   /* 设置页承诺「播放条显示实际拿到的档位」，档位就从这里带出去 */
-  usePlayer.getState().setQuality(level);
+  usePlayer.getState().setQuality(level, sourceProvider ?? undefined);
   a.src = /^https?:/i.test(url) ? remoteUrl(url) : url;
   a.playbackRate = playbackRate;
   a.currentTime = 0;

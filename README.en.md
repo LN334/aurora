@@ -34,7 +34,7 @@ On first launch a platform selection page appears. Platforms left unticked do no
 
 **Search.** Enabled platforms are queried in parallel and results are interleaved. Songs, artists and albums are separate categories; entries within a category are deduplicated by title and lead artist, and the same track across platforms collapses into one row. The search box keeps the last twelve queries; ↑ ↓ move between results, Enter opens the first item of the active category, and "View all results" opens a dedicated results page.
 
-**Playback.** The queue can be inspected and jumped through. Playback modes are sequential, repeat-all, repeat-one and shuffle; speed and volume are adjustable. Audio quality has eight levels (standard, higher, very high, lossless, Hi-Res, surround, immersive, master); a platform that lacks the level degrades automatically and the playbar reports the level actually obtained, and clicking that label switches levels without opening settings.
+**Playback.** The queue can be inspected and jumped through. Playback modes are sequential, repeat-all, repeat-one and shuffle; speed and volume are adjustable. Audio quality is configured per platform: NetEase reaches eight levels up to master, QQ and Kugou stop at lossless, and Qishui and Bilibili have their own sets. A platform that lacks the level degrades automatically; the playbar reports the level actually obtained and clicking that label switches levels for that platform without opening settings.
 
 **Charts.** Platform charts are shown as published. The Aurora combined chart converts ranks from multiple charts into points, weighted by the configured platform priority, and covers ten categories: overall, new, rising, rap, electronic, guofeng, ACG, variety, classical and foreign.
 
@@ -98,6 +98,7 @@ Search and streaming themselves still contact platform servers; the list above d
 - The interface is Chinese only.
 - Translated lyrics depend on platform data; some tracks provide the original text only.
 - QQ Music, Kugou Music and Qishui Music cannot stream without a login.
+- Master, surround and immersive are NetEase-only and require a matching membership; other platforms stop at lossless.
 - Downloads keep the original file as delivered: no transcoding, and a failed download restarts from the beginning.
 - Tracks can only be added to your own playlists on the same platform; cross-platform adds are not supported upstream.
 

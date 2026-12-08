@@ -356,3 +356,37 @@ input[type="range"]::-webkit-slider-thumb {
   flex: none;
   gap: 8px;
 }
+
+/* 音质按平台分行：每家只列自己支持的档位。 */
+.quality-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 7px 0;
+}
+
+.quality-row + .quality-row {
+  border-top: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.quality-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  flex: none;
+  width: 96px;
+  font-size: 12.5px;
+  color: var(--text-2);
+}
+
+.quality-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+
+.quality-tiers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}

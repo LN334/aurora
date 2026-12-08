@@ -2,6 +2,7 @@ import { bilibiliSearch, bilibiliStreamUrl } from "../bilibili/client";
 import type { BilibiliQuality, BilibiliVideo } from "../bilibili/types";
 import { cacheKey, cachedUrl, warmCache } from "../cache/warm";
 import { loadSettings } from "../settings";
+import { qualityForFrom } from "../quality";
 import { trackId, type Provider, type Stream, type Track } from "./types";
 
 /**
@@ -15,19 +16,9 @@ import { trackId, type Provider, type Stream, type Track } from "./types";
  * 时长与封面来自搜索结果，播放时再读一次 `view` 拿 cid。
  */
 
-const BILIBILI_QUALITIES: readonly BilibiliQuality[] = [
-  "standard",
-  "higher",
-  "exhigh",
-  "lossless",
-  "hires",
-];
-
 function bilibiliQuality(): BilibiliQuality {
-  const stored = loadSettings().quality;
-  return BILIBILI_QUALITIES.includes(stored as BilibiliQuality)
-    ? (stored as BilibiliQuality)
-    : "exhigh";
+  /* B 站按视频音轨分五档，与音乐平台的档位名对齐后直接取。 */
+  return qualityForFrom(loadSettings(), "bilibili") as BilibiliQuality;
 }
 
 function toTrack(video: BilibiliVideo): Track {

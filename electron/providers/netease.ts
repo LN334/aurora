@@ -1,7 +1,8 @@
 import * as nd from "../netease/client";
 import { loadSettings } from "../settings";
+import { qualityForFrom } from "../quality";
 import { cacheKey, cachedUrl, warmCache } from "../cache/warm";
-import type { NeteaseAlbumRef, NeteaseArtist, NeteaseSong } from "../netease/types";
+import type { NeteaseAlbumRef, NeteaseArtist, NeteaseQuality, NeteaseSong } from "../netease/types";
 import {
   trackId,
   type AccountInfo,
@@ -142,7 +143,7 @@ export const neteaseProvider: Provider = {
     const key = cacheKey("netease", nativeId);
     const hit = await cachedUrl(key);
     if (hit) return { url: hit, bitrate: 0, level: "缓存", trial: false, expiresAt: null };
-    const quality = loadSettings().quality;
+    const quality = qualityForFrom(loadSettings(), "netease") as NeteaseQuality;
     const result = await nd.neteaseStreamUrl(Number(nativeId), quality);
     if (!result.ok) {
       throw new Error(result.message || "取流失败：" + result.reason);

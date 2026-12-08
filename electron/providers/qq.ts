@@ -20,6 +20,7 @@ import {
 } from "../qq/client";
 import type { QqAccount, QqSong } from "../qq/types";
 import { loadSettings } from "../settings";
+import { qualityForFrom } from "../quality";
 import { cacheKey, cachedUrl, warmCache } from "../cache/warm";
 import { albumsFromTracks, artistsFromTracks } from "./derive";
 import { trackId, type Album, type Artist, type Lyrics, type Playlist, type Provider, type Stream, type Toplist, type Track } from "./types";
@@ -63,10 +64,8 @@ const QQ_QUALITIES = ["standard", "higher", "exhigh", "lossless"] as const;
 type QqQualityName = (typeof QQ_QUALITIES)[number];
 
 function qqQuality(): QqQualityName {
-  const stored = loadSettings().quality;
-  return (QQ_QUALITIES as readonly string[]).includes(stored)
-    ? (stored as QqQualityName)
-    : "exhigh";
+  /* QQ 只到无损，更高档位与网易云不对应，越界值收成该平台默认档。 */
+  return qualityForFrom(loadSettings(), "qq") as QqQualityName;
 }
 
 export const qqProvider: Provider = {

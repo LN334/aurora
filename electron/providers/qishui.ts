@@ -5,6 +5,7 @@ import { createQishuiApi, createQishuiDeviceId, isQishuiDeviceId } from "qishui-
 import type { QishuiApi, QishuiSession } from "qishui-music-api";
 import { logLine } from "../app-log";
 import { loadSettings } from "../settings";
+import { qualityForFrom } from "../quality";
 import { cacheKey, cachedUrl, warmCache } from "../cache/warm";
 import { albumsFromTracks, artistsFromTracks } from "./derive";
 import { trackId, type Album, type Artist, type Lyrics, type Playlist, type Provider, type Stream, type Track } from "./types";
@@ -142,11 +143,8 @@ function ok<T>(r: { ok: true; data: T } | { ok: false; error: { code: string; me
 
 /** 汽水的档位名与别家不同（standard / high / lossless / hires），这里做一次翻译。 */
 function qishuiQuality(): "standard" | "high" | "lossless" | "hires" {
-  const stored = loadSettings().quality;
-  if (stored === "lossless") return "lossless";
-  if (stored === "hires") return "hires";
-  if (stored === "standard") return "standard";
-  return "high";
+  /* 汽水用自己的一套名字（高 = high，而不是 higher），档位表与其余几家不同。 */
+  return qualityForFrom(loadSettings(), "qishui") as "standard" | "high" | "lossless" | "hires";
 }
 
 export const qishuiProvider: Provider = {

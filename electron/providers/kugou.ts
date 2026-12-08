@@ -23,6 +23,7 @@ import {
 } from "../kugou/client";
 import type { KugouSong } from "../kugou/types";
 import { loadSettings } from "../settings";
+import { qualityForFrom } from "../quality";
 import { cacheKey, cachedUrl, warmCache } from "../cache/warm";
 import { albumsFromTracks, artistsFromTracks } from "./derive";
 import { trackId, type Album, type Artist, type Lyrics, type Playlist, type Provider, type Stream, type Toplist, type Track } from "./types";
@@ -69,10 +70,8 @@ const KG_QUALITIES = ["standard", "higher", "exhigh", "lossless"] as const;
 type KgQualityName = (typeof KG_QUALITIES)[number];
 
 function kugouQuality(): KgQualityName {
-  const stored = loadSettings().quality;
-  return (KG_QUALITIES as readonly string[]).includes(stored)
-    ? (stored as KgQualityName)
-    : "exhigh";
+  /* 酷狗只到无损；母带、环绕这些是网易云的档位，白名单会把它收成该平台默认档。 */
+  return qualityForFrom(loadSettings(), "kugou") as KgQualityName;
 }
 
 export const kugouProvider: Provider = {

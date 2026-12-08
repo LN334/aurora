@@ -11,7 +11,10 @@ export type NeteaseQuality =
   | "jymaster";
 
 export type AppSettings = {
+  /** 全局兜底档位；取流实际用 qualityByProvider。 */
   quality: NeteaseQuality;
+  /** 按平台保存的档位，键是 provider id。 */
+  qualityByProvider: Record<string, string>;
   volume: number;
   rememberPosition: boolean;
   crossfade: boolean;

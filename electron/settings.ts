@@ -2,6 +2,7 @@ import { app } from "electron";
 import fs from "node:fs";
 import path from "node:path";
 import type { NeteaseQuality } from "./netease/types";
+import { isQualityKey, QUALITY_TIERS } from "./quality";
 
 /**
  * 主进程设置。
@@ -13,8 +14,10 @@ import type { NeteaseQuality } from "./netease/types";
  * 让「刚保存就读取」这种调用在多处拿到旧值。
  */
 export interface AppSettings {
-  /** 取流时统一要的档位。四家各自映射，平台没有这一档会自己降。 */
+  /** 全局兜底档位。取流实际用 qualityByProvider，这里只给没单独设过的平台用。 */
   quality: NeteaseQuality;
+  /** 按平台保存的档位，键是 provider id：母带只有网易云有，不会被套到别家。 */
+  qualityByProvider: Record<string, string>;
   /** 音量 0~1。 */
   volume: number;
   /** 关掉再打开时接着上次的位置放。 */
@@ -48,6 +51,7 @@ const PROVIDER_IDS: readonly string[] = ["netease", "qq", "kugou", "qishui", "bi
 
 const DEFAULTS: AppSettings = {
   quality: "exhigh",
+  qualityByProvider: {},
   volume: 0.8,
   rememberPosition: true,
   crossfade: false,
@@ -80,6 +84,14 @@ function sanitize(patch: Partial<AppSettings>, base: AppSettings): AppSettings {
   const next: AppSettings = { ...base };
   if (typeof patch.quality === "string" && QUALITIES.includes(patch.quality)) {
     next.quality = patch.quality as NeteaseQuality;
+  }
+  if (patch.qualityByProvider && typeof patch.qualityByProvider === "object") {
+    const merged: Record<string, string> = { ...next.qualityByProvider };
+    for (const id of Object.keys(QUALITY_TIERS)) {
+      const value = (patch.qualityByProvider as Record<string, unknown>)[id];
+      if (isQualityKey(id, value)) merged[id] = value;
+    }
+    next.qualityByProvider = merged;
   }
   if (typeof patch.volume === "number" && Number.isFinite(patch.volume)) {
     next.volume = Math.min(1, Math.max(0, patch.volume));
@@ -124,7 +136,12 @@ function settingsFile(): string {
 function readFromDisk(): AppSettings {
   try {
     const raw = JSON.parse(fs.readFileSync(settingsFile(), "utf8")) as Record<string, unknown>;
-    return { ...DEFAULTS, ...(raw as Partial<AppSettings>) };
+    const merged = { ...DEFAULTS, ...(raw as Partial<AppSettings>) };
+    /* 老版本的设置文件没有这张表，补成空对象，读取处就不必处理 undefined。 */
+    if (!merged.qualityByProvider || typeof merged.qualityByProvider !== "object") {
+      merged.qualityByProvider = {};
+    }
+    return merged;
   } catch {
     return { ...DEFAULTS };
   }

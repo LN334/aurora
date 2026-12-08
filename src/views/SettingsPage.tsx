@@ -5,7 +5,8 @@ import { useView } from "../app/view";
 import { useAccounts } from "../features/account/useAccounts";
 import { useDownloads } from "../features/downloads/store";
 import { SOURCE_COLOR, SOURCE_LABEL, type SourceId } from "../features/library/model";
-import type { NeteaseQuality, UpdateState, WallpaperItem } from "../bridge/env";
+import { QUALITY_DEFAULT, QUALITY_TIERS, tiersOf } from "../features/player/quality";
+import type { UpdateState, WallpaperItem } from "../bridge/env";
 
 function urlFor(id: string) {
   return window.aurora?.wallpaper.urlFor(id) ?? "";
@@ -145,17 +146,6 @@ function Appearance() {
   );
 }
 
-const QUALITIES: { value: NeteaseQuality; label: string }[] = [
-  { value: "standard", label: "标准" },
-  { value: "higher", label: "较高" },
-  { value: "exhigh", label: "极高" },
-  { value: "lossless", label: "无损" },
-  { value: "hires", label: "Hi-Res" },
-  { value: "jyeffect", label: "环绕" },
-  { value: "sky", label: "沉浸" },
-  { value: "jymaster", label: "母带" },
-];
-
 const CACHE_LIMITS = [
   { value: 0, label: "不缓存" },
   { value: 512, label: "512 MB" },
@@ -185,24 +175,44 @@ function Playback() {
     useDownloads.getState().init();
   }, []);
 
+  /* 有档位概念的平台才列出来；本机是本地文件，没有音质可选。 */
+  const soundProviders = value.providerOrder.filter((id) => (QUALITY_TIERS[id]?.length ?? 0) > 0);
+
   return (
     <>
       <h1 className="page-title">播放与音质</h1>
 
       <section className="panel">
         <div className="panel-title">音质</div>
-        <div className="seg">
-          {QUALITIES.map((q) => (
-            <button
-              key={q.value}
-              className={"seg-btn" + (value.quality === q.value ? " on" : "")}
-              onClick={() => void patch({ quality: q.value })}
-            >
-              {q.label}
-            </button>
-          ))}
+        {soundProviders.map((id) => {
+          const current =
+            value.qualityByProvider[id] ??
+            (tiersOf(id).some((q) => q.key === value.quality) ? value.quality : QUALITY_DEFAULT[id]);
+          return (
+            <div className="quality-row" key={id}>
+              <span className="quality-name">
+                <i className="quality-dot" style={{ background: SOURCE_COLOR[id as SourceId] }} />
+                {SOURCE_LABEL[id as SourceId] ?? id}
+              </span>
+              <div className="quality-tiers">
+                {tiersOf(id).map((q) => (
+                  <button
+                    key={q.key}
+                    className={"seg-btn" + (current === q.key ? " on" : "")}
+                    onClick={() =>
+                      void patch({ qualityByProvider: { ...value.qualityByProvider, [id]: q.key } })
+                    }
+                  >
+                    {q.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          );
+        })}
+        <div className="panel-desc">
+          按平台分别设置。平台缺少该档位时自动降级，播放条显示实际档位；母带、环绕、沉浸仅网易云提供。
         </div>
-        <div className="panel-desc">平台缺少该档位时自动降级，播放条显示实际档位。</div>
       </section>
 
       <section className="panel">

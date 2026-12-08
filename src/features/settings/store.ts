@@ -3,6 +3,7 @@ import type { AppSettings } from "../../bridge/env";
 
 const FALLBACK: AppSettings = {
   quality: "exhigh",
+  qualityByProvider: {},
   volume: 0.8,
   rememberPosition: true,
   crossfade: false,

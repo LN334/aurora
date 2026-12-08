@@ -75,6 +75,8 @@ type PlayerStore = {
   rate: number;
   /** 当前这首歌实际拿到的音质档（上游原值），换曲前不知道就是 null。 */
   quality: string | null;
+  /** 这一档是从哪家取到的；播放条据此只列那家支持的档位。 */
+  qualityProvider: string | null;
   repeat: RepeatMode;
   muted: boolean;
   /** 我喜欢的。本地先存着，登录后再同步到上游。 */
@@ -101,7 +103,7 @@ type PlayerStore = {
   clearSeek: () => void;
   toggleShuffle: () => void;
   cycleRate: () => void;
-  setQuality: (level: string | null) => void;
+  setQuality: (level: string | null, provider?: string) => void;
   cycleRepeat: () => void;
   /** 四态播放模式的一颗键：顺序 → 列表循环 → 单曲循环 → 随机。 */
   cycleMode: () => void;
@@ -130,6 +132,7 @@ export const usePlayer = create<PlayerStore>((set, get) => ({
   shuffle: false,
   rate: 1,
   quality: null,
+  qualityProvider: null,
   repeat: "all",
   muted: false,
   likes: loadLikes(),
@@ -170,7 +173,8 @@ export const usePlayer = create<PlayerStore>((set, get) => ({
 
   cycleRate: () => set((s) => ({ rate: nextRate(s.rate) })),
 
-  setQuality: (level) => set({ quality: level }),
+  setQuality: (level, provider) =>
+    set(provider ? { quality: level, qualityProvider: provider } : { quality: level }),
 
   cycleRepeat: () =>
     set((s) => ({ repeat: s.repeat === "all" ? "one" : s.repeat === "one" ? "off" : "all" })),
