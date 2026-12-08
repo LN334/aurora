@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { Topbar } from "./app/Topbar";
 import { Sidebar } from "./app/Sidebar";
 import { Playbar } from "./app/Playbar";
@@ -128,6 +128,9 @@ export default function App() {
 
   if (detail) page = <DetailPage detail={detail} />;
 
+  /* 切页要有过渡，但过渡不能是可见性的前提：窗口被遮挡时动画不推进，兜底定时器放行。 */
+  const stageKey = view + "|" + (detail ? detail.kind + ":" + (detail.id ?? detail.name ?? "") : "");
+
   return (
     <div
       className={"app" + (view === "now" && !detail ? " is-now" : "")}
@@ -137,13 +140,53 @@ export default function App() {
       <div className="paper" />
       <Topbar />
       <Sidebar />
-      <main className="main">{page}</main>
+      <main className="main">
+        <PageStage stageKey={stageKey} motion={!reduceMotion}>
+          {page}
+        </PageStage>
+      </main>
       <LyricBridge />
       <Playbar />
       <CommentShell />
       <Notice />
     </div>
     );
+}
+
+/**
+ * 切页过渡：同步置首帧、强制 reflow、再放行，绕开 React 批处理把两态合并；
+ * 420ms 后无条件钉到终态，窗口被遮挡导致动画不推进时也不会停在半透明。
+ */
+function PageStage({ stageKey, motion, children }: { stageKey: string; motion: boolean; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    if (!motion) {
+      el.style.transition = "none";
+      el.style.opacity = "1";
+      el.style.transform = "none";
+      return;
+    }
+    el.style.transition = "none";
+    el.style.opacity = "0";
+    el.style.transform = "translateY(7px)";
+    void el.offsetWidth;
+    el.style.transition = "";
+    el.style.opacity = "1";
+    el.style.transform = "none";
+    const timer = window.setTimeout(() => {
+      el.style.transition = "none";
+      el.style.opacity = "1";
+      el.style.transform = "none";
+    }, 420);
+    return () => window.clearTimeout(timer);
+  }, [stageKey, motion]);
+  return (
+    <div ref={ref} className="stage">
+      {children}
+    </div>
+  );
 }
 
 /** 评论面板挂在这里：播放条与播放页都只负责切换开关。 */
