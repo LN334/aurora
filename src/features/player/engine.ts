@@ -13,9 +13,7 @@ let playbackRate = 1;
 /**
  * 音频引擎。一个 <audio> 单例，跟着 store 走。
  *
- * 取流走 provider 通道；只有 netease adapter 接上了，其余平台
- * 先静默跳过（UI 照样能点，只是没声音）——真实实现是逐家接，
- * 别在这里写 if 链。
+ * 取流走 provider 通道：按设置里的平台优先级逐家试，第一家有地址就用它。
  */
 let el: HTMLAudioElement | null = null;
 let loadingFor: string | null = null;
@@ -97,6 +95,7 @@ function explain(failures: { provider: SourceId; message: string }[]): NoticeInf
 }
 
 export async function loadTrack(track: Track): Promise<boolean> {
+  if (!track.id) return false;
   const a = audio();
   const api = window.aurora?.provider;
   if (!api) return false;

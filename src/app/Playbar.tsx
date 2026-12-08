@@ -101,6 +101,15 @@ export function Playbar() {
     return Math.min(1, Math.max(0, (clientX - r.left) / r.width));
   };
 
+  /* 一首都没在放时，播放条别挂演示曲目：留一行空态，等用户去点歌 */
+  if (!track.id) {
+    return (
+      <footer className="playbar is-idle">
+        <div className="pb-empty">未在播放</div>
+      </footer>
+    );
+  }
+
   const elapsed = Math.floor(track.duration * progress);
   const volLevel = muted ? 0 : volume;
 

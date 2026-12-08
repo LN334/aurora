@@ -27,8 +27,8 @@ export function useLyrics(track: Track): {
     setInstrumental(false);
 
     /*
-     * 只有 "provider:nativeId" 的曲目才问得到歌词。
-     * 演示数据（id 是 l1、r3 这种）没有对应接口，直接当无歌词。
+     * 只有 "provider:nativeId" 的曲目才问得到歌词；
+     * 占位曲与没有来源前缀的旧数据直接当无歌词。
      */
     const parts = track.id.split(":");
     if (parts.length !== 2) return;

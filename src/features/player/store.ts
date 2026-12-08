@@ -1,5 +1,4 @@
 import { create } from "zustand";
-import { likedTracks, recentTracks, roamQueue } from "../library/mock";
 import { SOURCE_LABEL, type Track } from "../library/model";
 import { loadLikes, loadLast, loadRecent, pushRecent, saveLikes } from "./persist";
 import { syncLike } from "../library/likeSync";
@@ -21,8 +20,15 @@ export interface NoticeInfo {
   ttl?: number;
 }
 
-/** 冷启动时的默认队列。真实队列在 playTrack / playQueue 里换成用户点的那个列表。 */
-const pool: Track[] = [likedTracks[0], ...recentTracks, ...roamQueue];
+/** 一首都没有时的占位。id 为空，播放条据此画空态，不拿演示曲目充数。 */
+const EMPTY_TRACK: Track = {
+  id: "",
+  title: "",
+  artist: "",
+  album: "",
+  duration: 0,
+  source: "local",
+};
 
 /** 上次退出时在放的那一首。启动直接接着放，不必再从第一首开始。 */
 const last = loadLast();
@@ -31,13 +37,19 @@ const last = loadLast();
  * 否则一打开就是「还没播过歌」，但播放条明明有歌。
  */
 const recent0 = last ? pushRecent(last.track) : loadRecent();
+const likes0 = loadLikes();
 
 /**
- * 恢复的那首可能来自搜索结果，不在默认池里。
- * 这种情况下把它接到队首，否则队列高亮的会是一首没在放的歌。
+ * 冷启动的队列只用真歌：上次那首、最近播放、喜欢的。
+ * 取流按 "provider:nativeId" 走，没有前缀的旧演示数据一律不进队列。
  */
-const startQueue: Track[] =
-  last && !pool.some((t) => t.id === last.track.id) ? [last.track, ...pool] : pool;
+const pool: Track[] = [];
+for (const t of [...(last ? [last.track] : []), ...recent0, ...likes0]) {
+  if (!t.id.includes(":") && (t.alts?.length ?? 0) === 0) continue;
+  if (pool.some((x) => x.id === t.id)) continue;
+  pool.push(t);
+}
+const startQueue = pool;
 const startIndex = Math.max(
   0,
   last ? startQueue.findIndex((t) => t.id === last.track.id) : 0,
@@ -130,7 +142,7 @@ function randomOther(length: number, current: number): number {
 export const usePlayer = create<PlayerStore>((set, get) => ({
   queue: startQueue,
   index: startIndex,
-  track: last?.track ?? pool[0],
+  track: startQueue[startIndex] ?? EMPTY_TRACK,
   playing: false,
   roaming: false,
   progress: last?.progress ?? 0,
@@ -140,7 +152,7 @@ export const usePlayer = create<PlayerStore>((set, get) => ({
   qualityProvider: null,
   repeat: "all",
   muted: false,
-  likes: loadLikes(),
+  likes: likes0,
   recent: recent0,
   banned: [],
   seekTo: null,
@@ -257,36 +269,39 @@ export const usePlayer = create<PlayerStore>((set, get) => ({
       return;
     }
     /*
-     * 先用手上的队列立刻响起来（别等网络），同时去要一批真·私人漫游；
-     * 数据回来时用户可能已经退出漫游了，所以拿 roamSeq 对一次票。
+     * 漫游是播放态，不是换成一张新歌单：
+     * 正在放的那首必须留在原位继续走，队列再换成漫游流。
+     * 手上没有真歌时先不响，等推荐回来再播第一首。
      */
     const mine = ++roamSeq;
-    const idx = randomOther(pool.length, -1);
-    set({
-      queue: pool,
-      index: idx,
-      roaming: true,
-      playing: true,
-      track: pool[idx],
-      progress: 0,
-      seekTo: 0,
-      banned: [],
-      recent: pushRecent(pool[idx]),
-    });
+    set({ roaming: true, banned: [], playing: true });
     void fetchRoam(30).then((feed) => {
       if (roamSeq !== mine) return;
       if (feed.tracks.length === 0) {
         set({ notice: { text: "漫游暂时无法取歌", tone: "error" } });
         return;
       }
-      set({
-        queue: feed.tracks,
-        index: 0,
-        track: feed.tracks[0],
-        progress: 0,
-        seekTo: 0,
-        recent: pushRecent(feed.tracks[0]),
-        notice: feed.personalized ? null : { text: "漫游当前按热度推荐；登录后按个人偏好推荐" },
+      const notice = feed.personalized ? null : { text: "漫游当前按热度推荐；登录后按个人偏好推荐" };
+      usePlayer.setState((s) => {
+        const curId = s.track.id;
+        /* 当前这首也在推荐里：留它在原位，只把队列换掉 */
+        const hit = curId ? feed.tracks.findIndex((t) => t.id === curId) : -1;
+        if (hit >= 0) return { queue: feed.tracks, index: hit, notice };
+        if (curId && curId.includes(":")) {
+          /* 不在推荐里：插到队首继续放，别把正在听的歌切掉 */
+          return { queue: [s.track, ...feed.tracks.filter((t) => t.id !== curId)], index: 0, notice };
+        }
+        const first = feed.tracks[0];
+        return {
+          queue: feed.tracks,
+          index: 0,
+          track: first,
+          playing: true,
+          progress: 0,
+          seekTo: 0,
+          recent: pushRecent(first),
+          notice,
+        };
       });
     });
   },
