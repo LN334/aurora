@@ -41,7 +41,9 @@ export default function App() {
   const view = useView((s) => s.view);
   const detail = useView((s) => s.detail);
   const reduceMotion = useSettings((s) => s.value.reduceMotion);
+  const defaultRate = useSettings((s) => s.value.defaultRate);
   const settingsReady = useSettings((s) => s.ready);
+  const defaultRateApplied = useRef(false);
   const onboarded = useSettings((s) => s.value.onboarded);
   const enabledProviders = useSettings((s) => s.value.enabledProviders);
   const setNotice = usePlayer((s) => s.setNotice);
@@ -64,6 +66,13 @@ export default function App() {
      */
     if (settingsReady && !splashHeld) hideSplash();
   }, [settingsReady]);
+
+  /* 默认倍速只在本次启动应用一次：播放中在播放条上改的临时倍速不要被设置盖回去。 */
+  useEffect(() => {
+    if (!settingsReady || defaultRateApplied.current) return;
+    defaultRateApplied.current = true;
+    usePlayer.getState().setRate(defaultRate);
+  }, [settingsReady, defaultRate]);
 
   /*
    * 一家在线平台都没启用时说一句，并给一个出口。

@@ -43,7 +43,7 @@ export function LocalPage() {
 
       {tracks.length === 0 ? (
         <p className="lib-empty">
-          {loading ? "正在扫描文件夹，曲目较多时耗时较长。" : "暂无本机音乐。"}
+          {loading ? "正在扫描，曲目多时较慢。" : "暂无本机音乐。"}
         </p>
       ) : (
         <div className="local-wrap">

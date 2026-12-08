@@ -44,6 +44,16 @@ export interface AppSettings {
   trayHintShown: boolean;
   /** 已播过的在线音频落盘复用的上限，单位 MB；0 表示关掉。 */
   mediaCacheLimitMb: number;
+  /** 桌面歌词锁定时整窗穿透；状态存这里，重启不必再点一次。 */
+  lyricLocked: boolean;
+  /** 桌面歌词字号，只取 SIZES 里的几档。 */
+  lyricSize: number;
+  /** 桌面歌词是否显示译文。 */
+  lyricTranslation: boolean;
+  /** 全局歌词偏移，单位秒；正数让歌词提前出现。 */
+  lyricOffsetSec: number;
+  /** 新开始播放时的倍速；播放条上临时改的不存。 */
+  defaultRate: number;
 }
 
 /** 认识的平台 id，渲染层送来的其余值一律丢掉。 */
@@ -66,7 +76,18 @@ const DEFAULTS: AppSettings = {
   closeToTray: true,
   trayHintShown: false,
   mediaCacheLimitMb: 1024,
+  lyricLocked: true,
+  lyricSize: 28,
+  lyricTranslation: true,
+  lyricOffsetSec: 0,
+  defaultRate: 1,
 };
+
+/** 桌面歌词字号档，与 src/views/LyricWin.tsx 的 SIZES 一致。 */
+export const LYRIC_SIZES: readonly number[] = [20, 24, 28, 32, 36];
+
+/** 可保存的默认倍速，与 src/features/player/engine.ts 的 RATES 一致。 */
+const RATES: readonly number[] = [0.75, 1, 1.25, 1.5, 2];
 
 const QUALITIES: readonly string[] = [
   "standard",
@@ -119,6 +140,17 @@ function sanitize(patch: Partial<AppSettings>, base: AppSettings): AppSettings {
   if (typeof patch.mediaCacheLimitMb === "number" && Number.isFinite(patch.mediaCacheLimitMb)) {
     next.mediaCacheLimitMb = Math.min(8192, Math.max(0, Math.round(patch.mediaCacheLimitMb)));
   }
+  if (typeof patch.lyricLocked === "boolean") next.lyricLocked = patch.lyricLocked;
+  if (typeof patch.lyricSize === "number" && LYRIC_SIZES.includes(patch.lyricSize)) {
+    next.lyricSize = patch.lyricSize;
+  }
+  if (typeof patch.lyricTranslation === "boolean") next.lyricTranslation = patch.lyricTranslation;
+  if (typeof patch.lyricOffsetSec === "number" && Number.isFinite(patch.lyricOffsetSec)) {
+    next.lyricOffsetSec = Math.min(5, Math.max(-5, Math.round(patch.lyricOffsetSec * 10) / 10));
+  }
+  if (typeof patch.defaultRate === "number" && RATES.includes(patch.defaultRate)) {
+    next.defaultRate = patch.defaultRate;
+  }
   if (Array.isArray(patch.providerOrder)) {
     const list = patch.providerOrder.filter((v): v is string => typeof v === "string");
     if (list.length > 0) next.providerOrder = list;
@@ -126,30 +158,45 @@ function sanitize(patch: Partial<AppSettings>, base: AppSettings): AppSettings {
   return next;
 }
 
-let cache: AppSettings | null = null;
-
 function settingsFile(): string {
   return path.join(app.getPath("userData"), "settings.json");
 }
 
-/** 磁盘上的值一律当作不可信输入：读坏了就回默认值，不抛。 */
-function readFromDisk(): AppSettings {
+/**
+ * 磁盘上的值一律当作不可信输入：读坏了就回默认值，不抛。
+ * 返回 ok=false 表示这次没读成（被占用、权限、解析失败），调用方不要把它缓存成会话基线，
+ * 否则一次瞬时失败会让整场会话用默认值覆盖用户真实设置。
+ */
+function readFromDisk(): { value: AppSettings; ok: boolean } {
+  const file = settingsFile();
   try {
-    const raw = JSON.parse(fs.readFileSync(settingsFile(), "utf8")) as Record<string, unknown>;
-    const merged = { ...DEFAULTS, ...(raw as Partial<AppSettings>) };
+    const raw = JSON.parse(fs.readFileSync(file, "utf8")) as Record<string, unknown>;
+    /* 旧文件缺的字段不能覆盖默认值：undefined 会让调用方拿到未定义状态。 */
+    const defined = Object.fromEntries(
+      Object.entries(raw).filter(([, value]) => value !== undefined),
+    ) as Partial<AppSettings>;
+    const merged = { ...DEFAULTS, ...defined };
     /* 老版本的设置文件没有这张表，补成空对象，读取处就不必处理 undefined。 */
     if (!merged.qualityByProvider || typeof merged.qualityByProvider !== "object") {
       merged.qualityByProvider = {};
     }
-    return merged;
-  } catch {
-    return { ...DEFAULTS };
+    return { value: merged, ok: true };
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code;
+    /* 文件不存在＝首次启动，默认值就是真值，可以缓存。 */
+    if (code === "ENOENT") return { value: { ...DEFAULTS }, ok: true };
+    console.error("[aurora] could not read settings", error);
+    return { value: { ...DEFAULTS }, ok: false };
   }
 }
 
+let cache: AppSettings | null | undefined = null;
+
 export function loadSettings(): AppSettings {
-  cache ??= readFromDisk();
-  return cache;
+  if (cache) return cache;
+  const { value, ok } = readFromDisk();
+  if (ok) cache = value;
+  return value;
 }
 
 export function saveSettings(patch: Partial<AppSettings>): AppSettings {

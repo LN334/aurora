@@ -39,6 +39,7 @@ export function NowPage() {
   const toggleMute = usePlayer((s) => s.toggleMute);
   const liked = usePlayer((s) => s.likes.some((t) => t.id === track.id));
   const volume = useSettings((s) => s.value.volume);
+  const lyricOffsetSec = useSettings((s) => s.value.lyricOffsetSec);
   const patch = useSettings((s) => s.patch);
   const setCommentOpen = useCommentPanel((s) => s.setOpen);
   const [queueOpen, setQueueOpen] = useState(false);
@@ -48,7 +49,8 @@ export function NowPage() {
 
   const hue = coverHue(track.title);
   const pos = track.duration * progress;
-  const { index, sweep } = locateLine(lines, pos);
+  /* 正偏移 = 歌词提前：把比较用的位置往前推。 */
+  const { index, sweep } = locateLine(lines, pos + lyricOffsetSec);
   const shown = scrub ?? progress;
 
   /*

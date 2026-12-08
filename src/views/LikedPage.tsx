@@ -19,7 +19,7 @@ export function LikedPage() {
       <div className="page">
         <div className="lib-void">
           <p className="lib-void-text">
-            {loading ? "正在加载喜欢的音乐" : "登录后同步平台收藏。四家平台收藏的歌曲会合并在这。"}
+            {loading ? "正在加载喜欢的音乐" : "登录后显示平台收藏的歌曲。"}
           </p>
           {!loading ? (
             <button className="btn" onClick={() => setView("account")}>

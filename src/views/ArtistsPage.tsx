@@ -28,7 +28,7 @@ export function ArtistsPage() {
               ? "正在加载关注的艺人"
               : error
                 ? error
-                : "登录后同步关注的艺人。四家平台关注的歌手会合并在这。"
+                : "登录后显示关注的艺人。"
             }
           </p>
           {!loading && !error ? (

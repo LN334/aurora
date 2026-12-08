@@ -264,7 +264,7 @@ input[type="range"]::-webkit-slider-thumb {
 
 .src-row {
   display: grid;
-  grid-template-columns: 18px 8px minmax(0, 1fr) auto 42px 26px 26px;
+  grid-template-columns: 18px 14px minmax(0, 1fr) auto 42px 26px 26px;
   align-items: center;
   gap: 10px;
   height: 46px;
@@ -287,7 +287,15 @@ input[type="range"]::-webkit-slider-thumb {
 .src-qishui { background: #ff2c55; }
 .src-local { background: var(--text-3); }
 
-.src-name { font-size: 13.5px; }
+.src-logo {
+  display: inline-flex;
+  align-items: center;
+}
+
+.src-name {
+  font-size: 13.5px;
+  white-space: nowrap;
+}
 .src-state {
   display: flex;
   align-items: center;

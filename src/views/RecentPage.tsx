@@ -9,7 +9,7 @@ export function RecentPage() {
       {recent.length > 0 ? (
         <TrackList tracks={recent} />
       ) : (
-        <div className="lib-empty">播放过的曲目将在此显示。</div>
+        <div className="lib-empty">暂无播放记录。</div>
       )}
     </div>
   );

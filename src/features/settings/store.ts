@@ -17,6 +17,11 @@ const FALLBACK: AppSettings = {
   closeToTray: true,
   trayHintShown: false,
   mediaCacheLimitMb: 1024,
+  lyricLocked: true,
+  lyricSize: 28,
+  lyricTranslation: true,
+  lyricOffsetSec: 0,
+  defaultRate: 1,
 };
 
 type SettingsStore = {

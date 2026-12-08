@@ -288,7 +288,7 @@ export function DiscWall({
       className="disc-wall"
       role="group"
       aria-roledescription="封面墙"
-      aria-label="每日推荐封面：滚轮、拖动或方向键翻看，点击中央项播放"
+      aria-label="每日推荐，滚轮或方向键翻看，点中央播放"
       tabIndex={0}
       onClick={(e) => e.stopPropagation()}
       onKeyDown={onKeyDown}

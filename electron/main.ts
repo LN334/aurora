@@ -369,6 +369,16 @@ if (!debugRun && !app.requestSingleInstanceLock()) {
       playing = value === true;
       if (mainWin && !mainWin.isDestroyed()) installThumbar(mainWin, playing, commandToPlayer);
     });
+    /* 开机自启只对装好的应用有意义：开发态注册的是 electron.exe，注册进去是噪音。 */
+    ipcMain.handle("app:autostart", (_e, value: unknown) => {
+      if (typeof value === "boolean" && app.isPackaged) {
+        app.setLoginItemSettings({ openAtLogin: value, path: process.execPath });
+      }
+      return {
+        supported: app.isPackaged,
+        openAtLogin: app.isPackaged ? app.getLoginItemSettings().openAtLogin : false,
+      };
+    });
     // 关于页要能把自己的数据目录打开，用户才好清缓存/备份
     ipcMain.handle("app:openUserData", () => shell.openPath(app.getPath("userData")));
     ipcMain.handle("app:openLogs", () => {

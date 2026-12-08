@@ -8,6 +8,7 @@ import { SOURCE_LABEL, type SourceId } from "../features/library/model";
 import { ProviderLogos } from "../ui/ProviderLogo";
 import { QUALITY_DEFAULT, QUALITY_TIERS, usableTiers } from "../features/player/quality";
 import type { UpdateState, WallpaperItem } from "../bridge/env";
+import { LyricSettings, PlaybackExtras, StartSettings } from "./SettingsExtras";
 
 function urlFor(id: string) {
   return window.aurora?.wallpaper.urlFor(id) ?? "";
@@ -50,7 +51,7 @@ function Appearance() {
         <div className="panel-head">
           <div>
             <div className="panel-title">壁纸库</div>
-            <div className="panel-desc">本地图片、视频，以及 Steam 中已订阅的 Wallpaper Engine 壁纸。</div>
+            <div className="panel-desc">本地图片、视频与 Wallpaper Engine 订阅壁纸。</div>
           </div>
           <div className="panel-actions">
             <button className="btn ghost" onClick={() => void refresh()}>
@@ -141,8 +142,10 @@ function Appearance() {
             <span className="switch-knob" />
           </button>
         </div>
-        <div className="panel-desc">关闭后取消播放键旋转，封面与进度条直接跳变。</div>
+        <div className="panel-desc">关闭后取消动效。</div>
       </section>
+
+      <LyricSettings />
     </>
   );
 }
@@ -216,9 +219,7 @@ function Playback() {
             </div>
           );
         })}
-        <div className="panel-desc">
-          按平台分别设置。可选档位由账号权限决定：登录后到极高，会员到无损与 Hi-Res，高级会员才出现母带；未列出的档位当前拿不到。
-        </div>
+        <div className="panel-desc">档位由账号权限决定。</div>
       </section>
 
       <section className="panel">
@@ -270,6 +271,8 @@ function Playback() {
         </label>
       </section>
 
+      <PlaybackExtras />
+
       <section className="panel">
         <div className="panel-title">下载</div>
         <div className="cache-row">
@@ -305,7 +308,7 @@ function Playback() {
             </span>
           </div>
         ))}
-        <div className="panel-desc">下载的曲目直接读本地文件，断网也能播放。</div>
+        <div className="panel-desc">下载后断网可播。</div>
         <div className="panel-title">在线缓存</div>
         <div className="cache-row">
           <span className="cache-text">
@@ -341,7 +344,7 @@ function Playback() {
             </button>
           ))}
         </div>
-        <div className="panel-desc">播过的在线音频会留在本机，再次播放时不再重新下载。</div>
+        <div className="panel-desc">播过的在线音频缓存在本机。</div>
       </section>
     </>
   );
@@ -379,7 +382,7 @@ function Sources() {
 
       <section className="panel">
         <div className="panel-title">平台与优先级</div>
-        <div className="panel-desc">停用的平台不参与搜索与取流；同一曲目有多个平台来源时按此顺序取流。</div>
+        <div className="panel-desc">停用后不参与搜索与取流。</div>
         <div className="src-list">
           {value.providerOrder.map((id, i) => {
             const acct = id === "local" ? undefined : accounts[id];
@@ -400,7 +403,7 @@ function Sources() {
             return (
               <div className={"src-row" + (on ? "" : " off")} key={id}>
                 <span className="src-order">{i + 1}</span>
-                <ProviderLogos ids={[id]} size={13} />
+                <span className="src-logo"><ProviderLogos ids={[id]} size={13} /></span>
                 <span className="src-name">{SOURCE_LABEL[id as SourceId]}</span>
                 <span className="src-state">
                   <span>{on ? state : "已停用"}</span>
@@ -521,6 +524,8 @@ function About() {
         )}
       </section>
 
+      <StartSettings />
+
       <section className="panel">
         <div className="panel-title">存储</div>
         <div className="cache-row">
@@ -550,8 +555,7 @@ function About() {
           </div>
         )}
         <div className="panel-desc">
-          {diag ||
-            "导出内容含版本、平台、启用的音源、存储占用与最近日志，不含登录凭据。在线缓存可在「播放」页清除。"}
+          {diag || "含版本、平台与存储占用，不含登录凭据。"}
         </div>
       </section>
       <section className="panel">
@@ -570,9 +574,7 @@ function About() {
             开源仓库
           </button>
         </div>
-        <div className="panel-desc">
-          数据目录包含登录凭据、设置与壁纸配置，可用于迁移。日志目录中的 aurora.log 记录最近一次运行，反馈问题时附上它。
-        </div>
+        <div className="panel-desc">数据目录含登录凭据与配置。日志用于反馈问题。</div>
       </section>
     </>
   );
@@ -609,9 +611,7 @@ function Hotkeys() {
             </div>
           ))}
         </div>
-        <div className="panel-desc">
-          输入框聚焦时不触发播放快捷键；搜索面板打开时，↑ ↓ 用于在结果之间移动。
-        </div>
+        <div className="panel-desc">输入框聚焦时不触发。搜索面板打开时 ↑ ↓ 用于移动选择。</div>
       </section>
     </>
   );

@@ -86,13 +86,6 @@
   letter-spacing: -0.02em;
 }
 
-.np-artist {
-  margin-top: 7px;
-  font-size: 14.5px;
-  color: rgba(244, 244, 248, 0.92);
-  text-shadow: 0 0 22px rgba(0, 0, 0, 0.85), 0 1px 3px rgba(0, 0, 0, 0.8);
-}
-
 .np-sub {
   display: flex;
   align-items: center;
@@ -495,4 +488,5 @@
 }
 .np-back-live:hover { background: rgba(30, 30, 42, 0.92); border-color: rgba(255, 255, 255, 0.32); }
 
-.np-artist { display: inline-flex; align-items: baseline; }
+.np-artist { display: inline-flex; align-items: baseline; gap: 4px; }
+.np-artist .np-link { font-weight: 560; color: rgba(244, 244, 248, 0.92); }

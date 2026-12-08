@@ -27,7 +27,7 @@ export function AlbumsPage() {
               ? "正在加载收藏的专辑"
               : error
                 ? error
-                : "登录后同步收藏的专辑。四家平台收藏的同一张专辑会合并在这。"
+                : "登录后显示收藏的专辑。"
             }
           </p>
           {!loading && !error ? (

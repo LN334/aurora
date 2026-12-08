@@ -469,7 +469,7 @@ export function DetailPage({ detail }: { detail: DetailRef }) {
         <div className="detail-empty">
           <div className="detail-empty-title">{detail.name || "内容获取失败"}</div>
           <p className="detail-hint">{error}</p>
-          <p className="detail-hint">平台上可能没有对应条目，请更换名称或稍后重试。</p>
+          <p className="detail-hint">未找到对应条目。</p>
         </div>
       ) : null}
 

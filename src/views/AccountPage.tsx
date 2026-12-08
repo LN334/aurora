@@ -186,7 +186,7 @@ export function AccountPage() {
                 </span>
                 <span className="acct-sub">
                   {state === "off"
-                    ? "还没有启用"
+                    ? "未启用"
                     : state === "loading"
                       ? "读取中…"
                       : state === "unsupported"

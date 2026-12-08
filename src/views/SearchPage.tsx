@@ -18,7 +18,7 @@ export function SearchPage() {
   const openDetail = useView((s) => s.openDetail);
 
   if (!q) {
-    return <p className="detail-hint page">在顶栏输入关键词后回车，结果会显示在这里。</p>;
+    return <p className="detail-hint page">输入关键词后回车搜索。</p>;
   }
 
   const count = kind === "song" ? songs.length : kind === "artist" ? artists.length : albums.length;

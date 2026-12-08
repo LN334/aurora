@@ -32,6 +32,16 @@ export type AppSettings = {
   trayHintShown: boolean;
   /** 在线音频缓存上限（MB），0 表示关掉。 */
   mediaCacheLimitMb: number;
+  /** 桌面歌词锁定（整窗穿透）。 */
+  lyricLocked: boolean;
+  /** 桌面歌词字号。 */
+  lyricSize: number;
+  /** 桌面歌词是否显示译文。 */
+  lyricTranslation: boolean;
+  /** 全局歌词偏移，单位秒；正数让歌词提前出现。 */
+  lyricOffsetSec: number;
+  /** 新开始播放时的倍速。 */
+  defaultRate: number;
 };
 
 export type ProviderId = "netease" | "qq" | "kugou" | "qishui" | "bilibili" | "local";
@@ -222,6 +232,10 @@ export interface LyricStatusWire {
   open: boolean;
   locked: boolean;
 }
+export interface LyricPrefsWire {
+  size: number;
+  translation: boolean;
+}
 export type UpdateState =
   | { status: "idle" }
   | { status: "disabled"; reason: string }
@@ -259,6 +273,7 @@ declare global {
         onHover: (cb: (hovering: boolean) => void) => () => void;
         onStatus: (cb: (status: LyricStatusWire) => void) => () => void;
         onCommand: (cb: (name: string) => void) => () => void;
+        onPrefs: (cb: (prefs: LyricPrefsWire) => void) => () => void;
       };
       wallpaper: {
         state: () => Promise<WallpaperState>;
@@ -284,6 +299,10 @@ declare global {
       settings: {
         get: () => Promise<AppSettings>;
         patch: (patch: Partial<AppSettings>) => Promise<AppSettings>;
+        /** 导出为 JSON；取消则返回 null。 */
+        exportTo: () => Promise<string | null>;
+        /** 从 JSON 导入并返回落盘后的设置；取消或文件不合法返回 null。 */
+        importFrom: () => Promise<AppSettings | null>;
       };
       updater: {
         get: () => Promise<UpdateState>;
@@ -342,6 +361,8 @@ declare global {
         onState: (cb: (rows: DownloadRow[]) => void) => () => void;
       };
       app: {
+        /** 开机自启。开发态 supported=false，不注册 electron.exe。 */
+        autostart: (value?: boolean) => Promise<{ supported: boolean; openAtLogin: boolean }>;
         openUserData: () => Promise<string>;
         openLogs: () => Promise<string>;
         openExternal: (url: string) => Promise<void>;

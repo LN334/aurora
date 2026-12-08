@@ -55,10 +55,17 @@ const lyric = {
     ipcRenderer.on("lyric:command", handler);
     return () => ipcRenderer.off("lyric:command", handler);
   },
+  onPrefs: (cb: (prefs: unknown) => void) => {
+    const handler = (_e: unknown, value: unknown) => cb(value);
+    ipcRenderer.on("lyric:prefs", handler);
+    return () => ipcRenderer.off("lyric:prefs", handler);
+  },
 };
 const settings = {
   get: () => ipcRenderer.invoke("settings:get"),
   patch: (patch: Record<string, unknown>) => ipcRenderer.invoke("settings:patch", patch),
+  exportTo: () => ipcRenderer.invoke("settings:export"),
+  importFrom: () => ipcRenderer.invoke("settings:import"),
 };
 
 const local = {
@@ -143,6 +150,7 @@ contextBridge.exposeInMainWorld("aurora", {
     },
   },
   app: {
+    autostart: (value?: boolean) => ipcRenderer.invoke("app:autostart", value),
     openUserData: () => ipcRenderer.invoke("app:openUserData"),
     openLogs: () => ipcRenderer.invoke("app:openLogs"),
     openExternal: (url: string) => ipcRenderer.invoke("app:openExternal", url),

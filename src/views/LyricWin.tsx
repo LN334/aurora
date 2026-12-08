@@ -3,7 +3,6 @@ import type { LyricSnapshotWire } from "../bridge/env";
 import { wordProgress } from "../features/player/lyrics";
 import { Icon } from "../ui/Icon";
 
-const SIZE_KEY = "aurora.lyric.size";
 const SIZES = [20, 24, 28, 32, 36];
 const EMPTY: LyricSnapshotWire = { lines: [], title: "", artist: "", duration: 0, accent: "#8b7cff" };
 
@@ -32,10 +31,8 @@ export function LyricWin() {
   const [locked, setLocked] = useState(true);
   const [playing, setPlaying] = useState(false);
   const [position, setPosition] = useState(0);
-  const [size, setSize] = useState(() => {
-    const saved = Number(localStorage.getItem(SIZE_KEY));
-    return SIZES.includes(saved) ? saved : 28;
-  });
+  const [size, setSize] = useState(28);
+  const [trans, setTrans] = useState(true);
 
   const clock = useRef({ position: 0, at: 0, playing: false });
   const bar = useRef<HTMLDivElement | null>(null);
@@ -49,6 +46,10 @@ export function LyricWin() {
       setPosition(value.position);
     });
     const offHover = window.aurora?.lyric.onHover((value) => setHover(value));
+    const offPrefs = window.aurora?.lyric.onPrefs((value) => {
+      if (SIZES.includes(value.size)) setSize(value.size);
+      setTrans(value.translation !== false);
+    });
     const offStatus = window.aurora?.lyric.onStatus((value) => setLocked(value.locked));
     void window.aurora?.lyric.state().then((value) => setLocked(value.locked));
     /* 页面挂载可能晚于主进程的 did-finish-load 补发，主动来要一份。 */
@@ -60,6 +61,7 @@ export function LyricWin() {
       offClock?.();
       offHover?.();
       offStatus?.();
+      offPrefs?.();
     };
   }, []);
 
@@ -77,10 +79,6 @@ export function LyricWin() {
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
   }, []);
-
-  useEffect(() => {
-    localStorage.setItem(SIZE_KEY, String(size));
-  }, [size]);
 
   /* 把文字的矩形与控制条的矩形报给主进程：锁定穿透时只有控制条能接管鼠标。 */
   useEffect(() => {
@@ -119,7 +117,10 @@ export function LyricWin() {
   const text = current?.text || (snapshot.lines.length === 0 ? title : "");
   const step = (delta: number) => {
     const at = SIZES.indexOf(size);
-    setSize(SIZES[Math.min(SIZES.length - 1, Math.max(0, at + delta))]);
+    const nextSize = SIZES[Math.min(SIZES.length - 1, Math.max(0, at + delta))] ?? size;
+    /* 字号存在设置里：主窗下次打开歌词、设置页读到的都是同一个值。 */
+    setSize(nextSize);
+    void window.aurora?.settings.patch({ lyricSize: nextSize });
   };
 
   const style = {
@@ -146,7 +147,7 @@ export function LyricWin() {
               ))
             : text || " "}
         </span>
-        {current?.trans ? <span className="lw-trans">{current.trans}</span> : null}
+        {trans && current?.trans ? <span className="lw-trans">{current.trans}</span> : null}
         {next?.text && <span className="lw-next">{next.text}</span>}
       </div>
 

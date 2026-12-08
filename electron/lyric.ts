@@ -2,6 +2,7 @@ import { app, BrowserWindow, ipcMain, screen } from "electron";
 import fs from "node:fs";
 import { join } from "node:path";
 import { pollHover, type Box } from "./pure/overlay-hit";
+import { loadSettings, saveSettings } from "./settings";
 
 /**
  * 桌面歌词窗。
@@ -54,7 +55,23 @@ export interface OverlayStatus {
 
 let win: BrowserWindow | null = null;
 let getMain: () => BrowserWindow | null = () => null;
-let locked = true;
+/**
+ * 设置文件在主进程 setPath(userData) 之后才指向正确目录；模块加载阶段读会读到别处，
+ * 所以这里先留空，第一次真正用到时再读，并由 setLocked 覆盖。
+ */
+let locked: boolean | null = null;
+
+function lockedNow(): boolean {
+  if (locked === null) locked = loadSettings().lyricLocked;
+  return locked;
+}
+/** 字号与译文开关随窗口打开下发；改设置时由 settings-ipc 再推一次。 */
+export interface OverlayPrefs {
+  size: number;
+  translation: boolean;
+}
+/** 时钟里已经加上这个偏移，窗口拿到的是「视觉位置」。 */
+let offsetSec = 0;
 let hoverControls = true;
 let hovering = false;
 let hitArea: Box | null = null;
@@ -112,7 +129,19 @@ const isDev = () => Boolean(process.env.VITE_DEV_SERVER_URL) || process.argv.inc
 const appUrl = () => (isDev() ? "http://127.0.0.1:5173/lyric.html" : "aurora-app://app/lyric.html");
 
 function status(): OverlayStatus {
-  return { open: Boolean(win && !win.isDestroyed()), locked };
+  return { open: Boolean(win && !win.isDestroyed()), locked: lockedNow() };
+}
+
+function lyricPrefs(): OverlayPrefs {
+  const value = loadSettings();
+  offsetSec = value.lyricOffsetSec;
+  return { size: value.lyricSize, translation: value.lyricTranslation };
+}
+
+/** 设置页改了字号/译文/偏移：下次时钟与窗口都要用新值。 */
+export function refreshLyricPrefs(): void {
+  const prefs = lyricPrefs();
+  if (win && !win.isDestroyed()) win.webContents.send("lyric:prefs", prefs);
 }
 
 function broadcastStatus() {
@@ -151,7 +180,7 @@ function startPoll() {
     const bounds = win.getBounds();
     const windows: Box = { x: 0, y: 0, width: bounds.width, height: bounds.height };
     const result = pollHover({
-      locked,
+      locked: lockedNow(),
       hoverControls,
       point: screen.getCursorScreenPoint(),
       origin: { x: bounds.x, y: bounds.y },
@@ -229,6 +258,7 @@ function openWindow() {
     broadcastStatus();
   });
   win.webContents.on("did-finish-load", () => {
+    win?.webContents.send("lyric:prefs", lyricPrefs());
     if (cachedSnapshot) win?.webContents.send("lyric:snapshot", cachedSnapshot);
     if (cachedClock) win?.webContents.send("lyric:clock", cachedClock);
   });
@@ -346,6 +376,7 @@ export function initLyricWindow(mainGetter: () => BrowserWindow | null) {
   ipcMain.handle("lyric:setLocked", (_e, value: unknown) => {
     locked = value !== false;
     hoverControls = true;
+    saveSettings({ lyricLocked: locked });
     broadcastStatus();
     return locked;
   });
@@ -367,7 +398,9 @@ export function initLyricWindow(mainGetter: () => BrowserWindow | null) {
     if (!win || win.isDestroyed()) return;
     if (!value || typeof value !== "object") return;
     const raw = value as Partial<OverlayClock>;
-    const position = typeof raw.position === "number" && Number.isFinite(raw.position) ? Math.max(0, raw.position) : 0;
+    const base = typeof raw.position === "number" && Number.isFinite(raw.position) ? Math.max(0, raw.position) : 0;
+    /* 偏移在这里加：歌词窗只认「视觉位置」，不再自己算一份。 */
+    const position = Math.max(0, base + offsetSec * 1000);
     cachedClock = { position, playing: raw.playing === true };
     win.webContents.send("lyric:clock", cachedClock);
   });

@@ -134,7 +134,7 @@ export function PlaylistsPage() {
       <div className="page">
         <div className="lib-void">
           <p className="lib-void-text">
-            {loading ? "正在加载歌单" : error ? error : signed ? "暂无平台歌单。" : "登录后同步平台歌单。"}
+            {loading ? "正在加载歌单" : error ? error : signed ? "暂无平台歌单。" : "登录后显示平台歌单。"}
           </p>
           {!loading && (
             <div className="lib-void-acts">

@@ -41,9 +41,7 @@ export function WelcomePage() {
       <div className="wlc-panel">
         <p className="wlc-kicker">第一次使用</p>
         <h1 className="wlc-title">从哪些平台取歌</h1>
-        <p className="wlc-sub">
-          勾选的平台用于搜索、榜单与推荐；之后可在「设置 → 音源」调整。
-        </p>
+        <p className="wlc-sub">勾选的平台参与搜索、榜单与推荐。可在设置中调整。</p>
 
         <div className="wlc-list">
           {PLATFORMS.map((p) => {
