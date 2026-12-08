@@ -873,6 +873,23 @@
 }
 .st--hi b { color: var(--accent, #c8bdff); }
 .dp-acts { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 17px; }
+.dp-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 38px;
+  padding: 0 16px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 999px;
+  background: none;
+  color: var(--text-2);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  transition: background 140ms, color 140ms, border-color 140ms;
+}
+.dp-btn:hover { background: rgba(255, 255, 255, 0.06); color: var(--text); }
+.dp-btn.is-on { border-color: rgba(255, 108, 158, 0.42); color: #ff6c9e; }
 .dp-brief {
   display: -webkit-box;
   max-width: 70ch;

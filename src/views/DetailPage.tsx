@@ -50,6 +50,16 @@ async function resolveByName(name: string, kind: "album" | "artist"): Promise<st
   return hit ? hit.provider + ":" + hit.nativeId : null;
 }
 
+/** 随机播放用副本，别动列表本身。 */
+function shuffleCopy<T>(list: T[]): T[] {
+  const out = list.slice();
+  for (let i = out.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+}
+
 /** 专辑总时长：超过一小时写「几小时几分」，否则 mm:ss。 */
 function fmtSpan(seconds: number): string {
   const total = Math.max(0, Math.round(seconds));
@@ -213,6 +223,8 @@ async function completeArtist(artist: Artist): Promise<Artist> {
 function TrackDetail({ track, onOpen }: { track: Track; onOpen: (ref: DetailRef) => void }) {
   const playTrack = usePlayer((st) => st.playTrack);
   const progress = usePlayer((st) => st.progress);
+  const liked = usePlayer((st) => st.likes.some((t) => t.id === track.id));
+  const like = usePlayer((st) => st.like);
   const { lines, loading } = useLyrics(track);
   const [sources, setSources] = useState<string[]>(track.sources ?? [track.source]);
 
@@ -278,10 +290,20 @@ function TrackDetail({ track, onOpen }: { track: Track; onOpen: (ref: DetailRef)
         }
         stats={[{ value: sources.length, label: "平台", highlight: true }]}
         actions={
-          <button className="play-all" onClick={() => playTrack(track)}>
-            <Icon name="play" size={15} style={{ marginLeft: 2 }} />
-            播放
-          </button>
+          <>
+            <button className="play-all" onClick={() => playTrack(track)}>
+              <Icon name="play" size={15} style={{ marginLeft: 2 }} />
+              播放
+            </button>
+            <button
+              className={"dp-btn" + (liked ? " is-on" : "")}
+              data-act="like"
+              onClick={() => like(track)}
+            >
+              <Icon name="heart" size={15} />
+              {liked ? "已喜欢" : "喜欢"}
+            </button>
+          </>
         }
       />
 
@@ -303,7 +325,7 @@ function TrackDetail({ track, onOpen }: { track: Track; onOpen: (ref: DetailRef)
   );
 }
 
-function PlayAll({ list }: { list: Track[] }) {
+function PlayAll({ list, withShuffle = false }: { list: Track[]; withShuffle?: boolean }) {
   if (list.length === 0) return null;
   return (
     <div className="detail-acts">
@@ -315,6 +337,16 @@ function PlayAll({ list }: { list: Track[] }) {
         <Icon name="play" size={13} style={{ marginLeft: 2 }} />
         播放全部
       </button>
+      {withShuffle && list.length > 1 ? (
+        <button
+          className="dp-btn"
+          data-act="shuffle-all"
+          onClick={() => usePlayer.getState().playQueue(shuffleCopy(list), 0)}
+        >
+          <Icon name="shuffle" size={14} />
+          随机
+        </button>
+      ) : null}
     </div>
   );
 }
@@ -389,7 +421,7 @@ export function DetailPage({ detail }: { detail: DetailRef }) {
             { value: total > 0 ? fmtSpan(total) : "—", label: "时长" },
             { value: album.sources?.length ?? 1, label: "平台", highlight: true },
           ]}
-          actions={<PlayAll list={tracks} />}
+          actions={<PlayAll list={tracks} withShuffle />}
         />
       );
     }
@@ -421,7 +453,7 @@ export function DetailPage({ detail }: { detail: DetailRef }) {
         title={playlist.name}
         meta={playlist.creator ? <span>{playlist.creator}</span> : undefined}
         stats={[{ value: playlist.count || tracks.length, label: "曲目" }]}
-        actions={<PlayAll list={tracks} />}
+        actions={<PlayAll list={tracks} withShuffle />}
       />
     );
   })();
