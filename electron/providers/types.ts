@@ -104,6 +104,11 @@ export interface AccountInfo {
   nickname: string | null;
   avatar: string | null;
   vip: boolean;
+  /**
+   * 会员档位：0 非会员，1 会员，2 高级会员（部分平台才有）。
+   * 上游答不清时是 null——「不知道」不能当成「不是」，界面据此收紧档位。
+   */
+  vipTier: number | null;
   level: number;
 }
 

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { isQualityKey, qualityForFrom, tierKeys } from "../electron/quality.ts";
+import { isQualityKey, qualityForFrom, tierKeys, usableTiers } from "../electron/quality.ts";
 
 test("网易云的母带档位不会出现在别家", () => {
   assert.ok(tierKeys("netease").includes("jymaster"));
@@ -41,4 +41,38 @@ test("未知档位不通过白名单", () => {
   assert.equal(isQualityKey("netease", "ultra"), false);
   assert.equal(isQualityKey("netease", 3), false);
   assert.equal(isQualityKey("qishui", "high"), true);
+});
+
+test("未登录留在基础档，不主动降级", () => {
+  const keys = usableTiers("netease", { loggedIn: false, vipTier: 0 }).map((t) => t.key);
+  assert.ok(keys.includes("standard"));
+  assert.ok(keys.includes("higher"));
+  assert.ok(keys.includes("exhigh"));
+  assert.ok(!keys.includes("lossless"));
+});
+
+test("登录但非会员也没有无损", () => {
+  const keys = usableTiers("netease", { loggedIn: true, vipTier: 0 }).map((t) => t.key);
+  assert.ok(keys.includes("exhigh"));
+  assert.ok(!keys.includes("lossless"));
+});
+
+test("会员到无损与 Hi-Res，但拿不到母带", () => {
+  const keys = usableTiers("netease", { loggedIn: true, vipTier: 1 }).map((t) => t.key);
+  assert.ok(keys.includes("lossless"));
+  assert.ok(keys.includes("hires"));
+  assert.ok(!keys.includes("jymaster"));
+});
+
+test("高级会员才出现母带", () => {
+  assert.ok(usableTiers("netease", { loggedIn: true, vipTier: 2 }).some((t) => t.key === "jymaster"));
+  assert.ok(usableTiers("qq", { loggedIn: true, vipTier: 2 }).some((t) => t.key === "master"));
+  /* 酷狗没有母带，再高的权限也不该长出来 */
+  assert.ok(!usableTiers("kugou", { loggedIn: true, vipTier: 2 }).some((t) => t.key === "master"));
+});
+
+test("会员状态不明时按非会员处理", () => {
+  const keys = usableTiers("netease", { loggedIn: true, vipTier: null }).map((t) => t.key);
+  assert.ok(keys.includes("exhigh"));
+  assert.ok(!keys.includes("lossless"));
 });

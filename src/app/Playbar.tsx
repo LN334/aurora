@@ -3,8 +3,9 @@ import { Icon } from "../ui/Icon";
 import { Cover } from "../ui/Cover";
 import { modeOf, usePlayer, type PlayMode } from "../features/player/store";
 import { reloadStream } from "../features/player/engine";
-import { targetOf, tiersOf } from "../features/player/quality";
+import { targetOf, usableTiers } from "../features/player/quality";
 import { useSettings } from "../features/settings/store";
+import { useAccounts } from "../features/account/useAccounts";
 import { SOURCE_COLOR, SOURCE_LABEL, fmtDuration } from "../features/library/model";
 import { useView } from "./view";
 import { QueuePanel } from "./QueuePanel";
@@ -21,6 +22,8 @@ const QUALITY_LABEL: Record<string, string> = {
   jyeffect: "环绕",
   sky: "沉浸",
   jymaster: "母带",
+  master: "母带",
+  high: "高",
 };
 
 const MODE_LABEL: Record<PlayMode, string> = {
@@ -61,7 +64,13 @@ export function Playbar() {
   /* 这一档实际从哪家取到，就按那家列档位：母带只出现在网易云上。 */
   const providerId = usePlayer((s) => s.qualityProvider) ?? track.source;
   const targetQuality = targetOf(byProvider, fallbackQuality, providerId);
-  const tiers = tiersOf(providerId);
+  const { accounts } = useAccounts();
+  /* 只列这个账号拿得到的档；拿不到的档放进来，就只剩「选了之后静默降级」。 */
+  const tiers = usableTiers(providerId, accounts[providerId] ?? null);
+  /* 权限变了时，菜单选中项落到还有的最高一档。 */
+  const menuKey = tiers.some((tier) => tier.key === targetQuality)
+    ? targetQuality
+    : tiers[tiers.length - 1]?.key ?? targetQuality;
   const patch = useSettings((s) => s.patch);
 
   const [qOpen, setQOpen] = useState(false);
@@ -212,12 +221,12 @@ export function Playbar() {
                   {tiers.map((q) => (
                     <button
                       key={q.key}
-                      className={"q-item" + (q.key === targetQuality ? " on" : "")}
+                      className={"q-item" + (q.key === menuKey ? " on" : "")}
                       data-quality={q.key}
                       role="menuitem"
                       onClick={() => {
                         setQOpen(false);
-                        if (q.key === targetQuality) return;
+                        if (q.key === menuKey) return;
                         void patch({ qualityByProvider: { ...byProvider, [providerId]: q.key } }).then(() =>
                           void reloadStream(usePlayer.getState().track),
                         );

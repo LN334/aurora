@@ -5,7 +5,7 @@ import { useView } from "../app/view";
 import { useAccounts } from "../features/account/useAccounts";
 import { useDownloads } from "../features/downloads/store";
 import { SOURCE_COLOR, SOURCE_LABEL, type SourceId } from "../features/library/model";
-import { QUALITY_DEFAULT, QUALITY_TIERS, tiersOf } from "../features/player/quality";
+import { QUALITY_DEFAULT, QUALITY_TIERS, usableTiers } from "../features/player/quality";
 import type { UpdateState, WallpaperItem } from "../bridge/env";
 
 function urlFor(id: string) {
@@ -165,6 +165,7 @@ function formatMb(bytes: number): string {
 }
 
 function Playback() {
+  const { accounts } = useAccounts();
   const value = useSettings((s) => s.value);
   const patch = useSettings((s) => s.patch);
   const [cacheStats, setCacheStats] = useState<{ entries: number; bytes: number; limitBytes: number } | null>(null);
@@ -185,9 +186,13 @@ function Playback() {
       <section className="panel">
         <div className="panel-title">音质</div>
         {soundProviders.map((id) => {
-          const current =
+          /* 账号拿不到的档不画出来：画了就等于「选了之后静默降级」。 */
+          const usable = usableTiers(id, accounts[id] ?? null);
+          const wanted =
             value.qualityByProvider[id] ??
-            (tiersOf(id).some((q) => q.key === value.quality) ? value.quality : QUALITY_DEFAULT[id]);
+            (usable.some((q) => q.key === value.quality) ? value.quality : QUALITY_DEFAULT[id]);
+          /* 权限变了（会员到期之类）时，选中项落到还有的最高一档，不指向不存在的按钮。 */
+          const current = usable.some((q) => q.key === wanted) ? wanted : usable[usable.length - 1]?.key ?? wanted;
           return (
             <div className="quality-row" key={id}>
               <span className="quality-name">
@@ -195,7 +200,7 @@ function Playback() {
                 {SOURCE_LABEL[id as SourceId] ?? id}
               </span>
               <div className="quality-tiers">
-                {tiersOf(id).map((q) => (
+                {usable.map((q) => (
                   <button
                     key={q.key}
                     className={"seg-btn" + (current === q.key ? " on" : "")}
@@ -211,7 +216,7 @@ function Playback() {
           );
         })}
         <div className="panel-desc">
-          按平台分别设置。平台缺少该档位时自动降级，播放条显示实际档位；母带、环绕、沉浸仅网易云提供。
+          按平台分别设置。可选档位由账号权限决定：登录后到极高，会员到无损与 Hi-Res，高级会员才出现母带；未列出的档位当前拿不到。
         </div>
       </section>
 

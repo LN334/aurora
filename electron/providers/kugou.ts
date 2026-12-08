@@ -241,7 +241,7 @@ export const kugouProvider: Provider = {
   async account() {
     const acct = await kugouLoginStatus();
     if (!acct) {
-      return { provider: "kugou" as const, loggedIn: false, nickname: null, avatar: null, vip: false, level: 0 };
+      return { provider: "kugou" as const, loggedIn: false, nickname: null, avatar: null, vip: false, vipTier: 0, level: 0 };
     }
     return {
       provider: "kugou" as const,
@@ -249,6 +249,7 @@ export const kugouProvider: Provider = {
       nickname: acct.nickname,
       avatar: acct.avatarUrl,
       vip: acct.vip === true,
+      vipTier: acct.vip === true ? 1 : acct.vip === false ? 0 : null,
       level: 0,
     };
   },

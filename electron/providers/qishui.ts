@@ -331,7 +331,7 @@ export const qishuiProvider: Provider = {
     const r = await api().request("login_status", {});
     const user = r.ok ? rec(r.data) : {};
     if (!r.ok || !r.data) {
-      return { provider: "qishui" as const, loggedIn: false, nickname: null, avatar: null, vip: false, level: 0 };
+      return { provider: "qishui" as const, loggedIn: false, nickname: null, avatar: null, vip: false, vipTier: 0, level: 0 };
     }
     return {
       provider: "qishui" as const,
@@ -339,6 +339,7 @@ export const qishuiProvider: Provider = {
       nickname: str(user.nickname) || null,
       avatar: coverOf(user.avatar, 160),
       vip: Boolean(user.isVip),
+      vipTier: user.isVip ? 1 : 0,
       level: 0,
     };
   },

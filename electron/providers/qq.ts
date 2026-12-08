@@ -262,7 +262,7 @@ async toplists(): Promise<Toplist[]> {
   async account() {
     const acct: QqAccount | null = await qqLoginStatus();
     if (!acct) {
-      return { provider: "qq" as const, loggedIn: false, nickname: null, avatar: null, vip: false, level: 0 };
+      return { provider: "qq" as const, loggedIn: false, nickname: null, avatar: null, vip: false, vipTier: 0, level: 0 };
     }
     return {
       provider: "qq" as const,
@@ -270,6 +270,7 @@ async toplists(): Promise<Toplist[]> {
       nickname: acct.nickname,
       avatar: acct.avatarUrl,
       vip: acct.vip === true,
+      vipTier: acct.vip === true ? 1 : acct.vip === false ? 0 : null,
       level: 0,
     };
   },

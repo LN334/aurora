@@ -142,6 +142,8 @@ export type ProviderAccount = {
   nickname: string | null;
   avatar: string | null;
   vip: boolean;
+  /** 0 非会员、1 会员、2 高级会员；上游答不清时 null。 */
+  vipTier: number | null;
   level: number;
 };
 

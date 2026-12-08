@@ -383,7 +383,7 @@ export const neteaseProvider: Provider = {
   async account(): Promise<AccountInfo> {
     const me = await nd.neteaseLoginStatus();
     if (!me) {
-      return { provider: "netease", loggedIn: false, nickname: null, avatar: null, vip: false, level: 0 };
+      return { provider: "netease", loggedIn: false, nickname: null, avatar: null, vip: false, vipTier: 0, level: 0 };
     }
     return {
       provider: "netease",
@@ -391,6 +391,7 @@ export const neteaseProvider: Provider = {
       nickname: me.nickname,
       avatar: normalizeCover(me.avatarUrl),
       vip: me.vip,
+      vipTier: me.vip ? 1 : 0,
       level: me.level,
     };
   },
