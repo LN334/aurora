@@ -26,6 +26,8 @@ export const QUALITY_TIERS: Record<string, QualityTier[]> = {
     { key: "higher", label: "较高", note: "192k" },
     { key: "exhigh", label: "极高", note: "320k" },
     { key: "lossless", label: "无损", note: "FLAC" },
+    { key: "hires", label: "Hi-Res", note: "24bit" },
+    { key: "master", label: "母带", note: "24bit/192k" },
   ],
   kugou: [
     { key: "standard", label: "标准", note: "128k" },

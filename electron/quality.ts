@@ -1,7 +1,7 @@
 /**
  * 各平台可选、以及实际要用的音质档位。
  *
- * 档位不是全平台通用的：母带、环绕、沉浸只有网易云有；酷狗与 QQ 只到无损；
+ * 档位不是全平台通用的：环绕与沉浸只有网易云有；QQ 到母带，酷狗目前到无损；
  * 汽水用自己的名字；B 站按视频音轨分档。所以选择按平台保存，
  * 取流时问「这家要哪一档」，而不是拿一个全局值去套四家。
  */
@@ -26,6 +26,8 @@ export const QUALITY_TIERS: Record<string, QualityTier[]> = {
     { key: "higher", label: "较高" },
     { key: "exhigh", label: "极高" },
     { key: "lossless", label: "无损" },
+    { key: "hires", label: "Hi-Res" },
+    { key: "master", label: "母带" },
   ],
   kugou: [
     { key: "standard", label: "标准" },

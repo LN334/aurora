@@ -25,9 +25,16 @@ export type { QqFailureReason }
  * business: a requested tier may be answered with a lower one, and the reply
  * says which one it got.
  */
-export type QqQuality = 'standard' | 'higher' | 'exhigh' | 'lossless'
+export type QqQuality = 'standard' | 'higher' | 'exhigh' | 'lossless' | 'hires' | 'master'
 
- const QQ_QUALITIES: readonly QqQuality[] = ['standard', 'higher', 'exhigh', 'lossless']
+ const QQ_QUALITIES: readonly QqQuality[] = [
+  'standard',
+  'higher',
+  'exhigh',
+  'lossless',
+  'hires',
+  'master'
+]
 
 export function isQqQuality(value: unknown): value is QqQuality {
   return typeof value === 'string' && (QQ_QUALITIES as readonly string[]).includes(value)

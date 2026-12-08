@@ -28,7 +28,7 @@ import type { QqQuality } from './types'
 // --- quality ------------------------------------------------------------
 
 /** The upstream's own format tokens. */
- type QqFormat = '128' | '320' | 'm4a' | 'flac' | 'ape'
+ type QqFormat = '128' | '320' | 'm4a' | 'flac' | 'ape' | 'hires' | 'master'
 
  interface QualityFormat {
   /** The file-name prefix the CDN expects. */
@@ -50,7 +50,11 @@ export const QUALITY_FORMATS: Record<QqFormat, QualityFormat> = {
   '320': { prefix: 'M800', suffix: '.mp3', lossless: false },
   m4a: { prefix: 'C400', suffix: '.m4a', lossless: false },
   flac: { prefix: 'F000', suffix: '.flac', lossless: true },
-  ape: { prefix: 'A000', suffix: '.ape', lossless: true }
+  ape: { prefix: 'A000', suffix: '.ape', lossless: true },
+  // 前缀来自 QQ 客户端自己的文件名规则：RS01 是 Hi-Res，Q000 是臻品母带，
+  // 两者都是 FLAC 容器。会员或版权不足时 vkey 回空 purl，交给下面的下降逻辑。
+  hires: { prefix: 'RS01', suffix: '.flac', lossless: true },
+  master: { prefix: 'Q000', suffix: '.flac', lossless: true }
 }
 
 /**
@@ -72,7 +76,9 @@ export const TIER_FORMATS: Record<
   exhigh: { format: '320', bitrate: 320, lossless: false },
   // 999 is this app's existing marker for a lossless stream; the renderer's own
   // fallback table uses the same number, so the two cannot disagree.
-  lossless: { format: 'flac', bitrate: 999, lossless: true }
+  lossless: { format: 'flac', bitrate: 999, lossless: true },
+  hires: { format: 'hires', bitrate: 999, lossless: true },
+  master: { format: 'master', bitrate: 999, lossless: true }
 }
 
 /**
@@ -87,7 +93,7 @@ export const TIER_FORMATS: Record<
  * too.
  */
 export function tierLadder(quality: QqQuality): QqQuality[] {
-  const order: QqQuality[] = ['lossless', 'exhigh', 'standard']
+  const order: QqQuality[] = ['master', 'hires', 'lossless', 'exhigh', 'standard']
   const start = order.indexOf(quality)
   if (start === -1) return ['standard']
   return order.slice(start)
