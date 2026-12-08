@@ -3,6 +3,7 @@ import { useView } from "../app/view";
 import { useCatalog } from "../features/catalog/store";
 import { mergeArtists } from "../features/library/merge";
 import { Cover } from "../ui/Cover";
+import { ProviderTags } from "../ui/ProviderLogo";
 
 export function ArtistsPage() {
   const init = useCatalog((s) => s.init);
@@ -10,6 +11,7 @@ export function ArtistsPage() {
   const loading = useCatalog((s) => s.loading);
   const error = useCatalog((s) => s.error);
   const openDetail = useView((s) => s.openDetail);
+  const setView = useView((s) => s.setView);
 
   useEffect(() => {
     init();
@@ -18,19 +20,29 @@ export function ArtistsPage() {
   const rows = mergeArtists(artists);
 
   if (rows.length === 0) {
-    return <p className="detail-hint page">{loading ? "正在加载歌手" : error ?? "歌手加载失败"}</p>;
+    return (
+      <div className="page">
+        <div className="lib-void">
+          <p className="lib-void-text">
+            {loading
+              ? "正在加载关注的艺人"
+              : error
+                ? error
+                : "登录后同步关注的艺人。四家平台关注的歌手会合并在这。"
+            }
+          </p>
+          {!loading && !error ? (
+            <button className="btn" onClick={() => setView("account")}>
+              去登录
+            </button>
+          ) : null}
+        </div>
+      </div>
+    );
   }
 
   return (
     <div className="page">
-      <div className="page-kicker">音乐库</div>
-      <div className="lib-head">
-        <div>
-          <h1 className="page-title">艺人</h1>
-          <div className="lib-sub">{rows.length} 位</div>
-        </div>
-      </div>
-
       <div className="artist-grid">
         {rows.map((a) => (
           <button
@@ -43,6 +55,7 @@ export function ArtistsPage() {
             <span className="artist-sub">
               {a.count > 0 ? a.count + " 首" : (a.albumCount ?? 0) + " 张专辑"}
             </span>
+            <ProviderTags ids={a.sources ?? [a.source]} />
           </button>
         ))}
       </div>

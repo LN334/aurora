@@ -4,10 +4,11 @@ import type { ProviderId, ProviderSearch, ProviderTrack } from "../bridge/env";
 import { usePlayer } from "../features/player/store";
 import { useLyrics } from "../features/player/lyrics";
 import { trackFromProvider } from "../features/library/fromProvider";
-import { SOURCE_LABEL, fmtDuration, type Album, type Artist, type Playlist, type Track } from "../features/library/model";
+import { fmtDuration, type Album, type Artist, type Playlist, type Track } from "../features/library/model";
 import { ArtWall } from "../ui/ArtWall";
 import { Cover } from "../ui/Cover";
 import { Icon } from "../ui/Icon";
+import { ProviderTags } from "../ui/ProviderLogo";
 import { TrackList } from "../ui/TrackList";
 
 type AlbumData = { album: Album; tracks: ProviderTrack[] };
@@ -122,10 +123,11 @@ function TrackDetail({ track, onOpen }: { track: Track; onOpen: (ref: DetailRef)
   return (
     <>
       <div className="detail-head">
-        <Cover seed={track.title} src={track.cover} size={176} radius={12} />
+        <Cover seed={track.title} src={track.cover} size={176} radius={12} badges={sources} />
         <div className="detail-meta">
           <span className="page-kicker">
-            歌曲 · {sources.map((s) => SOURCE_LABEL[s]).join(" / ")}
+            歌曲
+            <ProviderTags ids={sources} />
           </span>
           <h1 className="detail-title">{track.title}</h1>
           <p className="detail-sub">
@@ -236,9 +238,18 @@ export function DetailPage({ detail }: { detail: DetailRef }) {
       const { album } = loaded;
       return (
         <div className="detail-head">
-          <Cover seed={album.name} src={album.cover} size={176} radius={12} />
+          <Cover
+            seed={album.name}
+            src={album.cover}
+            size={176}
+            radius={12}
+            badges={album.sources ?? [album.source]}
+          />
           <div className="detail-meta">
-            <span className="page-kicker">专辑</span>
+            <span className="page-kicker">
+              专辑
+              <ProviderTags ids={album.sources ?? [album.source]} />
+            </span>
             <h1 className="detail-title">{album.name}</h1>
             <p className="detail-sub">
               <button className="detail-link" onClick={() => onOpen({ kind: "artist", name: album.artist })}>
@@ -255,9 +266,18 @@ export function DetailPage({ detail }: { detail: DetailRef }) {
       const { artist } = loaded;
       return (
         <div className="detail-head">
-          <Cover seed={artist.name} src={artist.cover} size={176} radius={88} />
+          <Cover
+            seed={artist.name}
+            src={artist.cover}
+            size={176}
+            radius={88}
+            badges={artist.sources ?? [artist.source]}
+          />
           <div className="detail-meta">
-            <span className="page-kicker">艺人</span>
+            <span className="page-kicker">
+              艺人
+              <ProviderTags ids={artist.sources ?? [artist.source]} />
+            </span>
             <h1 className="detail-title">{artist.name}</h1>
             <p className="detail-sub">
               {tracks.length} 首歌曲 · {artist.albumCount ?? loaded.albums.length} 张专辑
@@ -271,9 +291,18 @@ export function DetailPage({ detail }: { detail: DetailRef }) {
     const { playlist } = loaded;
     return (
       <div className="detail-head">
-        <Cover seed={playlist.name} src={playlist.cover} size={176} radius={12} />
+        <Cover
+          seed={playlist.name}
+          src={playlist.cover}
+          size={176}
+          radius={12}
+          badges={playlist.sources ?? [playlist.source]}
+        />
         <div className="detail-meta">
-          <span className="page-kicker">{playlist.owned ? "我的歌单" : "歌单"}</span>
+          <span className="page-kicker">
+            {playlist.owned ? "我的歌单" : "歌单"}
+            <ProviderTags ids={playlist.sources ?? [playlist.source]} />
+          </span>
           <h1 className="detail-title">{playlist.name}</h1>
           <p className="detail-sub">
             {playlist.creator ? playlist.creator + " · " : ""}

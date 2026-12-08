@@ -1,26 +1,22 @@
 import { useMemo, useState } from "react";
 import { useView, type DetailRef } from "../app/view";
-import { SOURCE_COLOR, SOURCE_LABEL, fmtDuration, type SourceId, type Track } from "../features/library/model";
+import { fmtDuration, type SourceId, type Track } from "../features/library/model";
 import { mergeTracks } from "../features/library/merge";
 import { usePlayer } from "../features/player/store";
 import { Cover } from "./Cover";
 import { Icon } from "./Icon";
+import { ProviderTags } from "./ProviderLogo";
 import { TrackMenu } from "./TrackMenu";
 
 export type TrackOpen = (ref: DetailRef) => void;
 
-/** 一行里的小来源标记：色点 + 平台名，多平台时就并排几枚。 */
+/** 列表行的来源做成小卡片：行的封面只有 34px，图标塞进去看不清。本机不占位。 */
 function SourceTags({ sources }: { sources?: SourceId[] }) {
-  const list = sources && sources.length > 0 ? sources : ([] as SourceId[]);
+  const list = (sources ?? []).filter((s) => s !== "local");
   if (list.length === 0) return null;
   return (
     <span className="tr-src">
-      {list.map((s) => (
-        <span className="src-tag" key={s} title={SOURCE_LABEL[s]}>
-          <span className="src-dot" style={{ background: SOURCE_COLOR[s] }} />
-          {SOURCE_LABEL[s]}
-        </span>
-      ))}
+      <ProviderTags ids={list} />
     </span>
   );
 }

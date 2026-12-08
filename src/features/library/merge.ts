@@ -99,18 +99,19 @@ export function mergeAlbums(list: Album[]): Album[] {
   return [...bucket.values()];
 }
 
-/** 同名歌单合并（同一张官方歌单在多家都会上架）。 */
+/**
+ * 歌单只按 id 去重，不跨平台合并。
+ *
+ * 歌单是平台自有内容：四家同名的「华语私人雷达」曲目、排序都不一样，
+ * 合在一起会变成「一张卡代表四家、点开只有一家」的假象。
+ */
 export function mergePlaylists(list: Playlist[]): Playlist[] {
-  const bucket = new Map<string, Playlist>();
+  const seen = new Set<string>();
+  const out: Playlist[] = [];
   for (const p of list) {
-    const key = norm(p.name);
-    const hit = bucket.get(key);
-    if (!hit) {
-      bucket.set(key, { ...p, sources: [p.source] });
-      continue;
-    }
-    hit.sources = sortSources([...(hit.sources ?? []), p.source]);
-    if (!hit.cover && p.cover) hit.cover = p.cover;
+    if (seen.has(p.id)) continue;
+    seen.add(p.id);
+    out.push({ ...p, sources: [p.source] });
   }
-  return [...bucket.values()];
+  return out;
 }

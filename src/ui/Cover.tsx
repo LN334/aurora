@@ -1,3 +1,5 @@
+import { providerLogo } from "./ProviderLogo";
+
 function hash(s: string): number {
   let h = 2166136261;
   for (let i = 0; i < s.length; i++) {
@@ -26,33 +28,47 @@ export function coverBackground(seed: string): string {
 /**
  * 封面。有真实图就用图，没有就用色场占位（渐变 + 噪点）。
  * 在线平台的封面一律是 https，CSP 已放行。
+ *
+ * badges 是平台来源角标。角标放在外层 wrap 上而不是内层圆角容器里：
+ * 艺人是圆封面（overflow: hidden），图标贴进去会被圆裁掉一半。
  */
 export function Cover({
   seed,
   size,
   radius = 12,
   src,
+  badges,
 }: {
   seed: string;
   size: number;
   radius?: number;
   src?: string | null;
+  badges?: string[];
 }) {
-  if (src) {
-    return (
-      <div
-        className="cover cover-img"
-        style={{ width: size, height: size, borderRadius: radius }}
-      >
-        <img src={src} alt="" loading="lazy" />
-      </div>
-    );
-  }
+  const logos = (badges ?? []).map((id) => providerLogo(id)).filter((u): u is string => Boolean(u));
+  const badge = size >= 150 ? 24 : size >= 90 ? 18 : 14;
+  const inset = size >= 90 ? 8 : 5;
 
   return (
-    <div
-      className="cover"
-      style={{ width: size, height: size, borderRadius: radius, background: coverBackground(seed) }}
-    />
+    <div className="cover-wrap" style={{ width: size, height: size }}>
+      <div
+        className={"cover" + (src ? " cover-img" : "")}
+        style={{
+          width: "100%",
+          height: "100%",
+          borderRadius: radius,
+          ...(src ? {} : { background: coverBackground(seed) }),
+        }}
+      >
+        {src ? <img src={src} alt="" loading="lazy" /> : null}
+      </div>
+      {logos.length > 0 ? (
+        <span className="cover-badges" style={{ right: inset, bottom: inset, gap: badge >= 18 ? 3 : 2 }}>
+          {logos.map((url) => (
+            <img key={url} src={url} width={badge} height={badge} alt="" draggable={false} />
+          ))}
+        </span>
+      ) : null}
+    </div>
   );
 }

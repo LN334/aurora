@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { ProviderLogos } from "../ui/ProviderLogo";
 import { TrackList } from "../ui/TrackList";
 import { GENRES } from "../features/ranking/genres";
 import { mergeRanking, type MergeList, type RankedTrack } from "../features/ranking/merge";
@@ -357,7 +358,7 @@ export function RankingPage() {
             className={"rank-plat" + (p.id === active ? " on" : "")}
             onClick={() => setActive(p.id as ProviderId)}
           >
-            <i className="src-dot" style={{ background: p.accent }} />
+            <ProviderLogos ids={[p.id]} size={13} />
             <span>{p.label}</span>
           </button>
         ))}

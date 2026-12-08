@@ -113,6 +113,12 @@ async function captureAndExit(win: BrowserWindow, out: string) {
     await new Promise<void>((r) => win.webContents.once("did-finish-load", () => r()));
   }
   win.show();
+  /* 验收用：--size=1180x820 把窗口改成指定尺寸，用来验窄窗下的栅格。 */
+  const sizeArg = process.argv.find((a) => a.startsWith("--size="));
+  if (sizeArg) {
+    const [w, h] = sizeArg.slice("--size=".length).split("x").map(Number);
+    if (w > 0 && h > 0) win.setSize(w, h, false);
+  }
   await new Promise((r) => setTimeout(r, 600));
   const VIEW_LABEL: Record<string, string> = {
     home: "现在",

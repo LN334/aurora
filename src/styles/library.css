@@ -95,16 +95,42 @@
   text-overflow: ellipsis;
 }
 
-/* 来源：一枚色点 + 平台名。多平台并排，不加底色块——
-   一排灰胶囊压在同一行里比歌名还显眼。 */
+/* 来源：平台卡片。行的封面只有 34px，图标塞进封面里看不见。 */
 .tr-src {
   justify-self: start;
   display: inline-flex;
   align-items: center;
-  gap: 9px;
+  gap: 6px;
   white-space: nowrap;
   padding-right: 4px;
 }
+
+.src-cards { display: inline-flex; align-items: center; gap: 6px; }
+
+.artist-card .src-cards {
+  margin-top: 4px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.artist-card .src-card { height: 20px; font-size: 11px; padding: 0 7px 0 5px; }
+
+.src-card {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 22px;
+  padding: 0 8px 0 6px;
+  border-radius: 7px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.06);
+  font-size: 11.5px;
+  line-height: 1;
+  color: var(--text-2);
+  white-space: nowrap;
+}
+.src-card img { display: block; flex: none; object-fit: contain; }
+
+.page-kicker .src-cards { margin-left: 8px; }
 
 .src-tag {
   display: inline-flex;
@@ -112,6 +138,24 @@
   gap: 4px;
   font-size: 11px;
   color: var(--text-3);
+}
+
+/* 平台标识：各家 App 图标本身（已去底），不再叠品牌色点或平台名。 */
+.prov-logos {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  vertical-align: middle;
+}
+
+.prov-logo {
+  display: block;
+  flex: none;
+  object-fit: contain;
+}
+
+.page-kicker .prov-logos {
+  margin-left: 7px;
 }
 
 .src-dot {
@@ -140,11 +184,17 @@
 /* ── 卡片网格 ───────────────────────────── */
 .art-grid {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
   gap: 18px;
 }
 
 .art-card { text-align: left; min-width: 0; }
+
+.art-card .cover-wrap {
+  width: 100% !important;
+  height: auto !important;
+  aspect-ratio: 1;
+}
 
 .art-card .cover {
   width: 100% !important;
@@ -241,7 +291,6 @@
 .local-dir-count { font-size: 11px; color: var(--text-3); }
 
 @media (max-width: 1180px) {
-  .art-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 
 .chips {

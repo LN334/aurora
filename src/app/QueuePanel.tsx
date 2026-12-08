@@ -1,7 +1,8 @@
 import { Icon } from "../ui/Icon";
 import { Cover } from "../ui/Cover";
 import { usePlayer } from "../features/player/store";
-import { SOURCE_COLOR, SOURCE_LABEL, fmtDuration } from "../features/library/model";
+import { fmtDuration } from "../features/library/model";
+import { ProviderLogos } from "../ui/ProviderLogo";
 
 /**
  * 播放队列浮层。它读的就是 store 里那一份 queue——
@@ -38,8 +39,7 @@ export function QueuePanel({ onClose }: { onClose: () => void }) {
                 <span className="queue-sub">
                   {t.artist} ·{" "}
                   <span className="src-tag">
-                    <span className="src-dot" style={{ background: SOURCE_COLOR[t.source] }} />
-                    {SOURCE_LABEL[t.source]}
+                    <ProviderLogos ids={[t.source]} size={12} />
                   </span>
                 </span>
               </span>

@@ -8,7 +8,7 @@ import { useDiscover, useCatalog } from "../features/catalog/store";
 import { trackFromProvider } from "../features/library/fromProvider";
 import { useCollectedAlbums } from "../features/library/collections";
 import type { ProviderTrack } from "../bridge/env";
-import type { Track } from "../features/library/model";
+import type { SourceId, Track } from "../features/library/model";
 import { usePlayer } from "../features/player/store";
 import { useView } from "../app/view";
 import { useSettings } from "../features/settings/store";
@@ -27,6 +27,8 @@ type Card = {
   title: string;
   sub: string;
   cover?: string | null;
+  /** 平台歌单、推荐专辑这类混排条目：这张卡来自哪几家。 */
+  sources?: SourceId[];
   onOpen?: () => void;
   onPlay?: () => void;
 };
@@ -60,7 +62,7 @@ function Shelf({
         {shown.map((it) => (
           <article className="card" key={it.id} onClick={it.onOpen}>
             <div className="card-cover">
-              <Cover seed={it.title} src={it.cover} size={168} radius={10} />
+              <Cover seed={it.title} src={it.cover} size={168} radius={10} badges={it.sources} />
               {it.onPlay ? (
                 <button
                   className="card-play"
@@ -276,6 +278,7 @@ export function HomePage() {
             id: p.id,
             title: p.name,
             sub: p.count + " 首",
+            sources: [p.source],
             cover: p.cover,
             onOpen: () => openDetail({ kind: "playlist", id: p.id, name: p.name }),
           }))}
@@ -291,6 +294,7 @@ export function HomePage() {
             id: a.id,
             title: a.name,
             sub: a.artist,
+            sources: a.sources ?? [a.source],
             cover: a.cover,
             onOpen: () => openDetail({ kind: "album", id: a.id, name: a.name }),
           }))}

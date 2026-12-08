@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Icon } from "../ui/Icon";
+import { ProviderLogos } from "../ui/ProviderLogo";
 import { useSettings } from "../features/settings/store";
 import { useView } from "../app/view";
 import type {
@@ -224,7 +225,7 @@ export function AccountPage() {
           <div className="acct-scrim" onClick={closeQr} />
           <div className="acct-qr" role="dialog" aria-label={meta.label + " 扫码登录"}>
             <div className="acct-qr-head">
-              <span className="src-dot" style={{ background: meta.accent }} />
+              <ProviderLogos ids={[meta.id]} size={13} />
               <span>{meta.label} 扫码登录</span>
               <button className="icon-btn acct-qr-close" aria-label="关闭" onClick={closeQr}>
                 <Icon name="close" size={14} />

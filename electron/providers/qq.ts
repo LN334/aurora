@@ -18,6 +18,7 @@ import {
   qqStreamUrl,
   qqToplists,
 } from "../qq/client";
+import { qqFollowedArtists } from "../qq/client";
 import type { QqAccount, QqSong } from "../qq/types";
 import { loadSettings } from "../settings";
 import { qualityForFrom } from "../quality";
@@ -235,6 +236,19 @@ async toplists(): Promise<Toplist[]> {
       cover: a.coverUrl,
       year: a.year,
       songCount: a.songCount,
+    }));
+  },
+
+  async myArtists(limit = 200): Promise<Artist[]> {
+    const list = await qqFollowedArtists(limit);
+    return list.map<Artist>((a) => ({
+      id: trackId("qq", a.mid || String(a.id)),
+      provider: "qq",
+      nativeId: a.mid || String(a.id),
+      name: a.name,
+      cover: a.avatarUrl,
+      albumCount: a.albumCount ?? 0,
+      songCount: a.musicCount,
     }));
   },
 

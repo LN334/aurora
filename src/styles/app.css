@@ -207,6 +207,8 @@
   grid-column: 2;
   grid-row: 1;
   overflow: auto;
+  /* 封面图后到会把内容顶高，关掉滚动锚定，否则切页会停在中途。 */
+  overflow-anchor: none;
   position: relative;
   z-index: 1;
   scrollbar-gutter: stable;

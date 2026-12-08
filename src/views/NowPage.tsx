@@ -1,7 +1,8 @@
 import { useState, type CSSProperties } from "react";
 import { Cover, coverHue } from "../ui/Cover";
 import { Icon } from "../ui/Icon";
-import { SOURCE_COLOR, SOURCE_LABEL, fmtDuration } from "../features/library/model";
+import { fmtDuration } from "../features/library/model";
+import { ProviderLogos } from "../ui/ProviderLogo";
 import { usePlayer } from "../features/player/store";
 import { locateLine, useLyrics } from "../features/player/lyrics";
 import { useView } from "../app/view";
@@ -118,8 +119,7 @@ export function NowPage() {
               ) : null}
               <span className="np-dot">·</span>
               <span className="np-src">
-                <span className="src-dot" style={{ background: SOURCE_COLOR[track.source] }} />
-                {SOURCE_LABEL[track.source]}
+                <ProviderLogos ids={[track.source]} size={12} />
               </span>
             </div>
           </div>

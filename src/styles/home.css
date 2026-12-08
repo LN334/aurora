@@ -1,3 +1,17 @@
+.cover-wrap {
+  position: relative;
+  flex: none;
+  max-width: 100%;
+}
+
+/* 栅格里的封面跟着列宽走：写死像素会在窄窗口里溢出、和邻列叠在一起。 */
+.card-cover .cover-wrap,
+.art-card .cover-wrap {
+  width: 100% !important;
+  height: auto !important;
+  aspect-ratio: 1;
+}
+
 .cover {
   position: relative;
   overflow: hidden;
@@ -284,7 +298,8 @@
 
 .shelf-row {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  /* 列数跟着宽度走：窄窗减少列数会让封面更大，这里改成按最小列宽的自动填充。 */
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
   gap: 16px;
 }
 
@@ -349,16 +364,27 @@
   text-overflow: ellipsis;
 }
 
-@media (max-width: 1180px) {
-  .shelf-row { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.card-sub .prov-logos {
+  margin-right: 6px;
 }
 
 .cover-img { overflow: hidden; background: var(--bg-3); }
-.cover-img img {
+.cover-img > img {
   display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
 }
+
+/* 封面右下角的平台来源角标：靠投影立起来，不垫底块 */
+.cover-badges {
+  position: absolute;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.75));
+  pointer-events: none;
+}
+.cover-badges img { display: block; object-fit: contain; }
 
 .quick-row[data-count="3"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }

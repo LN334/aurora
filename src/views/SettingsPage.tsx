@@ -4,7 +4,8 @@ import { useSettings } from "../features/settings/store";
 import { useView } from "../app/view";
 import { useAccounts } from "../features/account/useAccounts";
 import { useDownloads } from "../features/downloads/store";
-import { SOURCE_COLOR, SOURCE_LABEL, type SourceId } from "../features/library/model";
+import { SOURCE_LABEL, type SourceId } from "../features/library/model";
+import { ProviderLogos } from "../ui/ProviderLogo";
 import { QUALITY_DEFAULT, QUALITY_TIERS, usableTiers } from "../features/player/quality";
 import type { UpdateState, WallpaperItem } from "../bridge/env";
 
@@ -196,8 +197,8 @@ function Playback() {
           return (
             <div className="quality-row" key={id}>
               <span className="quality-name">
-                <i className="quality-dot" style={{ background: SOURCE_COLOR[id as SourceId] }} />
-                {SOURCE_LABEL[id as SourceId] ?? id}
+                <ProviderLogos ids={[id]} size={13} />
+                {SOURCE_LABEL[id as keyof typeof SOURCE_LABEL] ?? id}
               </span>
               <div className="quality-tiers">
                 {usable.map((q) => (
@@ -396,10 +397,7 @@ function Sources() {
             return (
               <div className={"src-row" + (on ? "" : " off")} key={id}>
                 <span className="src-order">{i + 1}</span>
-                <span
-                  className="src-dot"
-                  style={{ background: SOURCE_COLOR[id as SourceId] }}
-                />
+                <ProviderLogos ids={[id]} size={13} />
                 <span className="src-name">{SOURCE_LABEL[id as SourceId]}</span>
                 <span className="src-state">
                   <span>{on ? state : "已停用"}</span>

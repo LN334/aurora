@@ -6,7 +6,8 @@ import { reloadStream } from "../features/player/engine";
 import { targetOf, usableTiers } from "../features/player/quality";
 import { useSettings } from "../features/settings/store";
 import { useAccounts } from "../features/account/useAccounts";
-import { SOURCE_COLOR, SOURCE_LABEL, fmtDuration } from "../features/library/model";
+import { SOURCE_LABEL, fmtDuration } from "../features/library/model";
+import { ProviderLogos } from "../ui/ProviderLogo";
 import { useView } from "./view";
 import { QueuePanel } from "./QueuePanel";
 import { EqPanel } from "./EqPanel";
@@ -142,8 +143,7 @@ export function Playbar() {
             <span className="now-artist">{track.artist}</span>
             <span className="now-dot" />
             <span className="now-src">
-              <span className="src-dot" style={{ background: SOURCE_COLOR[track.source] }} />
-              {SOURCE_LABEL[track.source]}
+              <ProviderLogos ids={[track.source]} size={12} />
             </span>
             {roaming ? (
               <>

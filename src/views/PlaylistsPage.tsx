@@ -154,9 +154,9 @@ export function PlaylistsPage() {
     list.map((p) => ({
       id: p.id,
       name: p.name,
-      sub: p.creator ? p.creator + " · " + p.count + " 首" : p.count + " 首",
+      sub: [p.creator, p.count + " 首"].filter(Boolean).join(" · "),
       cover: p.cover,
-      sources: p.sources,
+      sources: p.sources ?? [p.source],
       onOpen: () => openDetail({ kind: "playlist", id: p.id, name: p.name }),
     }));
 

@@ -7,7 +7,8 @@ import { clearHistory, loadHistory, push, saveHistory } from "../features/search
 import { step } from "../features/search/nav";
 import { useView } from "./view";
 import { usePlayer } from "../features/player/store";
-import { SOURCE_COLOR, SOURCE_LABEL, fmtDuration } from "../features/library/model";
+import { fmtDuration } from "../features/library/model";
+import { ProviderLogos } from "../ui/ProviderLogo";
 
 const win = window.aurora?.window;
 
@@ -213,12 +214,7 @@ export function Topbar() {
                       <span className="sp-artist">{t.artist}</span>
                     </span>
                     <span className="sp-src">
-                      {(t.sources ?? [t.source]).map((x) => (
-                        <span className="src-tag" key={x}>
-                          <span className="src-dot" style={{ background: SOURCE_COLOR[x] }} />
-                          {SOURCE_LABEL[x]}
-                        </span>
-                      ))}
+                      <ProviderLogos ids={t.sources ?? [t.source]} size={12} />
                     </span>
                     <span className="sp-dur">{fmtDuration(t.duration)}</span>
                   </button>
@@ -247,12 +243,7 @@ export function Topbar() {
                       </span>
                     </span>
                     <span className="sp-src">
-                      {(a.sources ?? [a.source]).map((x) => (
-                        <span className="src-tag" key={x}>
-                          <span className="src-dot" style={{ background: SOURCE_COLOR[x] }} />
-                          {SOURCE_LABEL[x]}
-                        </span>
-                      ))}
+                      <ProviderLogos ids={a.sources ?? [a.source]} size={12} />
                     </span>
                   </button>
                 ))}
@@ -280,12 +271,7 @@ export function Topbar() {
                       </span>
                     </span>
                     <span className="sp-src">
-                      {(a.sources ?? [a.source]).map((x) => (
-                        <span className="src-tag" key={x}>
-                          <span className="src-dot" style={{ background: SOURCE_COLOR[x] }} />
-                          {SOURCE_LABEL[x]}
-                        </span>
-                      ))}
+                      <ProviderLogos ids={a.sources ?? [a.source]} size={12} />
                     </span>
                   </button>
                 ))}

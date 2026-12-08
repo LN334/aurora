@@ -103,17 +103,19 @@ export const useCatalog = create<CatalogState>((set, get) => ({
         const [disc, mineIds, albumIds, artistIds] = await Promise.all([
           gather("playlists", 18),
           withCap("myPlaylists"),
-          withCap("topAlbums"),
-          withCap("topArtists"),
+          withCap("myAlbums"),
+          withCap("myArtists"),
         ]);
         const mine = await Promise.all(
           mineIds.map((id) => callOne<ProviderPlaylist[]>(id, "myPlaylists", [])),
         );
+        /* 专辑页只放用户收藏的：四家各取「我收藏的专辑」再按同名合并。 */
         const albums = await Promise.all(
-          albumIds.map((id) => callOne<ProviderAlbum[]>(id, "topAlbums", [18])),
+          albumIds.map((id) => callOne<ProviderAlbum[]>(id, "myAlbums", [])),
         );
+        /* 艺人页只放用户关注的：四家各取「我关注的歌手」再合并。 */
         const artists = await Promise.all(
-          artistIds.map((id) => callOne<ProviderArtist[]>(id, "topArtists", [24])),
+          artistIds.map((id) => callOne<ProviderArtist[]>(id, "myArtists", [200])),
         );
         const albumList = mergeAlbums(
           interleave(albums.map((a) => (a ?? []).map(albumFromProvider))),

@@ -21,6 +21,7 @@ import {
   kugouToplists,
   kugouStreamUrl,
 } from "../kugou/client";
+import { kugouFollowedArtists } from "../kugou/client";
 import type { KugouSong } from "../kugou/types";
 import { loadSettings } from "../settings";
 import { qualityForFrom } from "../quality";
@@ -236,6 +237,18 @@ export const kugouProvider: Provider = {
     if (kind !== "newsongs") return { songs: [], playlists: [] };
     const songs = await kugouNewSongs(limit);
     return { songs: songs.map(toTrack), playlists: [] };
+  },
+
+  async myArtists(): Promise<Artist[]> {
+    const list = await kugouFollowedArtists();
+    return list.map<Artist>((a) => ({
+      id: trackId("kugou", a.id),
+      provider: "kugou",
+      nativeId: a.id,
+      name: a.name,
+      cover: a.avatarUrl,
+      albumCount: 0,
+    }));
   },
 
   async account() {

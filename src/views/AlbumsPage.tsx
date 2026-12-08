@@ -10,6 +10,7 @@ export function AlbumsPage() {
   const loading = useCatalog((s) => s.loading);
   const error = useCatalog((s) => s.error);
   const openDetail = useView((s) => s.openDetail);
+  const setView = useView((s) => s.setView);
 
   useEffect(() => {
     init();
@@ -18,19 +19,29 @@ export function AlbumsPage() {
   const rows = mergeAlbums(albums);
 
   if (rows.length === 0) {
-    return <p className="detail-hint page">{loading ? "正在加载专辑" : error ?? "专辑加载失败"}</p>;
+    return (
+      <div className="page">
+        <div className="lib-void">
+          <p className="lib-void-text">
+            {loading
+              ? "正在加载收藏的专辑"
+              : error
+                ? error
+                : "登录后同步收藏的专辑。四家平台收藏的同一张专辑会合并在这。"
+            }
+          </p>
+          {!loading && !error ? (
+            <button className="btn" onClick={() => setView("account")}>
+              去登录
+            </button>
+          ) : null}
+        </div>
+      </div>
+    );
   }
 
   return (
     <div className="page">
-      <div className="page-kicker">音乐库</div>
-      <div className="lib-head">
-        <div>
-          <h1 className="page-title">专辑</h1>
-          <div className="lib-sub">{rows.length} 张</div>
-        </div>
-      </div>
-
       <ArtWall
         bare
         items={rows.map((a) => ({
@@ -38,6 +49,7 @@ export function AlbumsPage() {
           name: a.name,
           sub: a.artist,
           cover: a.cover,
+          sources: a.sources ?? [a.source],
           onOpen: () => openDetail({ kind: "album", id: a.id, name: a.name }),
         }))}
       />
