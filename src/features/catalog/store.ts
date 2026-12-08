@@ -189,16 +189,29 @@ export const useCatalog = create<CatalogState>((set, get) => ({
   },
 }));
 
-/** 只在首页出现的新歌流：不塞进共享 store。 */
-const songCache = new Map<DiscoverKind, Track[]>();
+/**
+ * 只在首页出现的新歌流：不塞进共享 store。
+ *
+ * 缓存按「启用平台」分桶——关掉一家再回来时旧数据不该还在，否则页面上会留着
+ * 上一轮的平台内容，点开又提示「未启用」。
+ */
+const songCache = new Map<string, Track[]>();
 
 export function useDiscover(kind: DiscoverKind, limit = 12): { songs: Track[]; loading: boolean } {
-  const [songs, setSongs] = useState<Track[]>(songCache.get(kind) ?? []);
+  const enabledKey = useSettings((s) => s.value.enabledProviders.join(","));
+  const cacheKey = kind + "|" + enabledKey;
+  const [songs, setSongs] = useState<Track[]>(songCache.get(cacheKey) ?? []);
   const [loading, setLoading] = useState(songs.length === 0);
 
   useEffect(() => {
-    if (songCache.has(kind)) return;
+    const cached = songCache.get(cacheKey);
+    if (cached) {
+      setSongs(cached);
+      setLoading(false);
+      return;
+    }
     let alive = true;
+    setLoading(true);
     void (async () => {
       // 第一次空（上游抖动）就重试一次；空结果不写缓存，否则这一页会永远空着
       let next = (await gather(kind, limit)).songs;
@@ -209,14 +222,14 @@ export function useDiscover(kind: DiscoverKind, limit = 12): { songs: Track[]; l
         next = (await gather(kind, limit)).songs;
         if (!alive) return;
       }
-      if (next.length > 0) songCache.set(kind, next);
+      if (next.length > 0) songCache.set(cacheKey, next);
       setSongs(next);
       setLoading(false);
     })();
     return () => {
       alive = false;
     };
-  }, [kind, limit]);
+  }, [cacheKey, kind, limit]);
 
   return { songs, loading };
 }

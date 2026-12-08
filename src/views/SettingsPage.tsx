@@ -356,10 +356,13 @@ function Sources() {
   const enabledOf = (id: string) => id === "local" || value.enabledProviders.includes(id);
   const toggleEnabled = (id: string) => {
     if (id === "local") return;
-    const next = enabledOf(id)
-      ? value.enabledProviders.filter((x) => x !== id)
-      : [...value.enabledProviders, id];
-    void patch({ enabledProviders: next });
+    const set = new Set(value.enabledProviders);
+    if (set.has(id)) set.delete(id);
+    else set.add(id);
+    /* 回按 providerOrder 排，而不是 append：否则停用再启用会把这家踢到取流末位。 */
+    const ordered = value.providerOrder.filter((pid) => set.has(pid));
+    for (const pid of set) if (!ordered.includes(pid)) ordered.push(pid);
+    void patch({ enabledProviders: ordered });
   };
 
   const move = (index: number, delta: number) => {
