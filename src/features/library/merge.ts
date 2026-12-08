@@ -56,6 +56,9 @@ export function mergeTracks(list: Track[]): Track[] {
       hit.alts = alts;
     }
 
+    /* 主记录可能来自没有艺人 id 的平台（比如本机文件），别把有 id 的那份丢了。 */
+    if (!(hit.artistRefs?.length ?? 0) && t.artistRefs?.length) hit.artistRefs = t.artistRefs;
+
     hit.sources = sortSources([...(hit.sources ?? []), t.source]);
     if (nativeId && !(hit.alts ?? []).some((a) => a.provider === t.source)) {
       hit.alts = [...(hit.alts ?? []), { provider: t.source, nativeId }];

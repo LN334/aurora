@@ -98,7 +98,7 @@ export const useCatalog = create<CatalogState>((set, get) => ({
 
   morePlaylists: async (page) => {
     if (page < 1) return [];
-    const disc = await gather("playlists", 12, page * 12);
+    const disc = await gather("playlists", 18, page * 18);
     return disc.playlists;
   },
   newAlbums: [],
@@ -113,7 +113,7 @@ export const useCatalog = create<CatalogState>((set, get) => ({
     void (async () => {
       try {
         const [disc, mineIds, albumIds, artistIds, newIds] = await Promise.all([
-          gather("playlists", 36),
+          gather("playlists", 54),
           withCap("myPlaylists"),
           withCap("myAlbums"),
           withCap("myArtists"),

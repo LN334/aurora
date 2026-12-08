@@ -26,6 +26,7 @@ export function TrackList({
   onPlay,
   onOpen,
   marksOf,
+  hideSource = false,
 }: {
   tracks: Track[];
   onPlay?: (t: Track) => void;
@@ -33,6 +34,8 @@ export function TrackList({
   onOpen?: TrackOpen;
   /** 非空时用各家榜单名次替换专辑列 */
   marksOf?: (t: Track) => string | null;
+  /** 表头已交代平台（专辑页、艺人页），行内就不再重复标一遍 */
+  hideSource?: boolean;
 }) {
   const likes = usePlayer((s) => s.likes);
   const like = usePlayer((s) => s.like);
@@ -52,7 +55,7 @@ export function TrackList({
   const open = (ref: DetailRef) => (onOpen ?? openDetail)(ref);
 
   return (
-    <div className="tracks">
+    <div className={"tracks" + (hideSource ? " is-plain" : "")}>
       {rows.map((tk, row) => {
         const marks = marksOf ? (marksOf(tk) ?? "—") : null;
         const liked = likes.some((t) => t.id === tk.id);
@@ -81,20 +84,30 @@ export function TrackList({
                   {tk.title}
                 </button>
                 {artistLinked ? (
-                  <button
-                    className="tr-artist tr-link"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      open({
-                        kind: "artist",
-                        id: tk.artistId ? tk.source + ":" + tk.artistId : undefined,
-                        name: tk.artist.split(" / ")[0],
-                        provider: tk.source,
-                      });
-                    }}
-                  >
-                    {tk.artist}
-                  </button>
+                  <span className="tr-artists">
+                    {(tk.artistRefs?.length
+                      ? tk.artistRefs
+                      : tk.artist.split(" / ").map((name, i) => ({ id: i === 0 ? (tk.artistId ?? null) : null, name }))
+                    ).map((ar, i) => (
+                      <span className="tr-artist-item" key={ar.name + i}>
+                        {i > 0 ? <span className="tr-sep">/</span> : null}
+                        <button
+                          className="tr-artist tr-link"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            open({
+                              kind: "artist",
+                              id: ar.id ? tk.source + ":" + ar.id : undefined,
+                              name: ar.name,
+                              provider: tk.source,
+                            });
+                          }}
+                        >
+                          {ar.name}
+                        </button>
+                      </span>
+                    ))}
+                  </span>
                 ) : (
                   <span className="tr-artist">{tk.artist}</span>
                 )}
@@ -123,7 +136,7 @@ export function TrackList({
               <span className="tr-album" />
             )}
 
-            <SourceTags sources={tk.sources ?? [tk.source]} />
+            {hideSource ? null : <SourceTags sources={tk.sources ?? [tk.source]} />}
             <span className="tr-dur num">{fmtDuration(tk.duration)}</span>
             <button
               className={"icon-btn tr-like" + (liked ? " on" : "")}

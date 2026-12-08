@@ -56,6 +56,7 @@ function toTrack(song: NeteaseSong): Track {
     cover: album.cover,
     fee: song.fee,
     artistId: song.artists[0]?.id ? String(song.artists[0].id) : null,
+    artistIds: song.artists.map((a) => (a.id ? String(a.id) : null)),
   };
 }
 

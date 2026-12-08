@@ -1,7 +1,6 @@
 import { Icon, type IconName } from "../ui/Icon";
 import { useView, type SettingsSection, type View } from "./view";
 import { usePlatformLikes } from "../features/library/likes";
-import { mergeTracks } from "../features/library/merge";
 import { usePlayer } from "../features/player/store";
 import { useCatalog } from "../features/catalog/store";
 import { useLocal } from "../features/local/store";
@@ -32,9 +31,9 @@ export function Sidebar() {
   const setSection = useView((s) => s.setSection);
   const roaming = usePlayer((s) => s.roaming);
   const setRoam = usePlayer((s) => s.setRoam);
-  const likes = usePlayer((s) => s.likes);
   const platformLikes = usePlatformLikes((s) => s.tracks);
-  const likedCount = mergeTracks([...platformLikes, ...likes]).length;
+  /* 喜欢只算平台账号里的红心：本机文件没有「喜欢」这件事，混进来数字就对不上列表 */
+  const likedCount = platformLikes.length;
   const recent = usePlayer((s) => s.recent);
   const catalog = useCatalog();
   const localTracksCount = useLocal((s) => s.tracks.length);

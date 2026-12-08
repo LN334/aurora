@@ -2,13 +2,14 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useView, type DetailRef } from "../app/view";
 import type { ProviderId, ProviderSearch, ProviderTrack } from "../bridge/env";
 import { usePlayer } from "../features/player/store";
-import { useLyrics } from "../features/player/lyrics";
+import { locateLine, useLyrics } from "../features/player/lyrics";
 import { trackFromProvider } from "../features/library/fromProvider";
 import { fmtDuration, type Album, type Artist, type Playlist, type Track } from "../features/library/model";
 import { ArtWall } from "../ui/ArtWall";
 import { Cover } from "../ui/Cover";
 import { Icon } from "../ui/Icon";
-import { ProviderTags } from "../ui/ProviderLogo";
+import { DetailHeader } from "../ui/DetailHeader";
+
 import { TrackList } from "../ui/TrackList";
 
 type AlbumData = { album: Album; tracks: ProviderTrack[] };
@@ -47,6 +48,16 @@ async function resolveByName(name: string, kind: "album" | "artist"): Promise<st
   if (!data) return null;
   const hit = kind === "artist" ? data.artists[0] : data.albums[0];
   return hit ? hit.provider + ":" + hit.nativeId : null;
+}
+
+/** 专辑总时长：超过一小时写「几小时几分」，否则 mm:ss。 */
+function fmtSpan(seconds: number): string {
+  const total = Math.max(0, Math.round(seconds));
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const sec = total % 60;
+  if (h > 0) return h + " 小时 " + m + " 分";
+  return m + ":" + String(sec).padStart(2, "0");
 }
 
 /** id 都没有时返回 null，让页面去走「按名字搜」。 */
@@ -114,38 +125,143 @@ async function loadDetail(ref: DetailRef): Promise<Loaded> {
   return { kind: "playlist", playlist: r.data.playlist, tracks: r.data.tracks.map(trackFromProvider) };
 }
 
-/** 单曲详情：封面 + 基本信息 + 歌词，三个跳转都在。 */
+/**
+ * 单曲详情只带自己那条来源；列表合并也只合并同一批里出现的条目。
+ * 进详情页应当看得见「这首歌在几个平台都有」，所以按标题 + 首位歌手去其余
+ * 已启用平台各搜一次，命中同一条（标题与首位歌手归一后相同）就并进 sources。
+ * 搜索失败静默：这是补充信息，不该把页面拖成错误态。
+ */
+async function completeTrackSources(track: Track): Promise<Track> {
+  const p = api();
+  const base = track.sources ?? [track.source];
+  if (!p || !track.title) return track;
+  const caps = await p.caps().catch(() => []);
+  const others = caps.filter((c) => c.enabled && c.id !== "local" && !base.includes(c.id as never)).map((c) => c.id);
+  if (others.length === 0) return track;
+  const keyOf = (t: { title: string; artist: string }) =>
+    t.title.trim().toLowerCase() + "|" + (t.artist.split(" / ")[0] ?? "").trim().toLowerCase();
+  const key = keyOf(track);
+  const query = (track.title + " " + (track.artist.split(" / ")[0] ?? "")).trim();
+  const results = await Promise.all(
+    others.map((id) => p.call<ProviderSearch>(id, "search", [query, 10, "song"]).catch(() => null)),
+  );
+  const sources = new Set(base);
+  for (const r of results) {
+    if (!r?.ok) continue;
+    for (const hit of r.data.songs.map(trackFromProvider)) {
+      if (keyOf(hit) === key) sources.add(hit.source);
+    }
+  }
+  return sources.size === base.length ? track : { ...track, sources: [...sources] };
+}
+
+function normName(v: string): string {
+  return v.trim().toLowerCase();
+}
+
+/** 已启用、且不在这条记录已知来源里的平台。 */
+async function missingProviders(base: string[]): Promise<string[]> {
+  const p = api();
+  if (!p) return [];
+  const caps = await p.caps().catch(() => []);
+  return caps.filter((c) => c.enabled && c.id !== "local" && !base.includes(c.id as never)).map((c) => c.id);
+}
+
+/**
+ * 专辑 / 艺人的来源也要补：列表合并只覆盖同批出现的条目，点进详情页应当
+ * 看得见「这张专辑几家都有」。匹配规则保守——专辑按「名字 + 艺人」、
+ * 艺人按「名字完全相等」，宁可少标，不错标。
+ */
+async function completeAlbum(album: Album): Promise<Album> {
+  const base = album.sources ?? [album.source];
+  const pending = await missingProviders(base);
+  if (pending.length === 0) return album;
+  const query = (album.name + " " + album.artist).trim();
+  const results = await Promise.all(
+    pending.map((id) => api()!.call<ProviderSearch>(id, "search", [query, 10, "album"]).catch(() => null)),
+  );
+  const sources = new Set(base);
+  for (const r of results) {
+    if (!r?.ok) continue;
+    for (const hit of r.data.albums) {
+      if (normName(hit.name) === normName(album.name) && normName(hit.artist) === normName(album.artist)) {
+        sources.add(hit.provider);
+      }
+    }
+  }
+  return sources.size === base.length ? album : { ...album, sources: [...sources] };
+}
+
+async function completeArtist(artist: Artist): Promise<Artist> {
+  const base = artist.sources ?? [artist.source];
+  const pending = await missingProviders(base);
+  if (pending.length === 0) return artist;
+  const results = await Promise.all(
+    pending.map((id) => api()!.call<ProviderSearch>(id, "search", [artist.name, 10, "artist"]).catch(() => null)),
+  );
+  const sources = new Set(base);
+  for (const r of results) {
+    if (!r?.ok) continue;
+    for (const hit of r.data.artists) {
+      if (normName(hit.name) === normName(artist.name)) sources.add(hit.provider);
+    }
+  }
+  return sources.size === base.length ? artist : { ...artist, sources: [...sources] };
+}
+
+/** 单曲详情：老版四页共用的版式，下面接整宽歌词。 */
 function TrackDetail({ track, onOpen }: { track: Track; onOpen: (ref: DetailRef) => void }) {
-  const playTrack = usePlayer((s) => s.playTrack);
+  const playTrack = usePlayer((st) => st.playTrack);
+  const progress = usePlayer((st) => st.progress);
   const { lines, loading } = useLyrics(track);
-  const sources = track.sources ?? [track.source];
+  const [sources, setSources] = useState<string[]>(track.sources ?? [track.source]);
+
+  // 先把已知来源画出来，其余平台在后台补；补不到就维持原样。
+  useEffect(() => {
+    let alive = true;
+    setSources(track.sources ?? [track.source]);
+    void completeTrackSources(track).then((done) => {
+      if (alive) setSources(done.sources ?? [done.source]);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [track]);
+
+  const artistRefs = track.artistRefs?.length
+    ? track.artistRefs
+    : track.artist.split(" / ").map((name, i) => ({ id: i === 0 ? (track.artistId ?? null) : null, name }));
+  const { index: at } = locateLine(lines, progress);
 
   return (
     <>
-      <div className="detail-head">
-        <Cover seed={track.title} src={track.cover} size={176} radius={12} badges={sources} />
-        <div className="detail-meta">
-          <span className="page-kicker">
-            歌曲
-            <ProviderTags ids={sources} />
-          </span>
-          <h1 className="detail-title">{track.title}</h1>
-          <p className="detail-sub">
+      <DetailHeader
+        art={<Cover seed={track.title} src={track.cover} size={186} radius={12} />}
+        en="TRACK"
+        kicker="歌曲"
+        title={track.title}
+        meta={
+          <>
+            {artistRefs.map((ar, i) => (
+              <span key={ar.name + i}>
+                {i > 0 ? <span className="sep2">/</span> : null}
+                <button
+                  className="dp-link"
+                  onClick={() =>
+                    onOpen({
+                      kind: "artist",
+                      id: ar.id ? track.source + ":" + ar.id : undefined,
+                      name: ar.name,
+                    })
+                  }
+                >
+                  {ar.name}
+                </button>
+              </span>
+            ))}
+            <span className="sep2">·</span>
             <button
-              className="detail-link"
-              onClick={() =>
-                onOpen({
-                  kind: "artist",
-                  id: track.artistId ? track.source + ":" + track.artistId : undefined,
-                  name: track.artist.split(" / ")[0],
-                })
-              }
-            >
-              {track.artist}
-            </button>
-            {" · "}
-            <button
-              className="detail-link"
+              className="dp-link"
               onClick={() =>
                 onOpen({
                   kind: "album",
@@ -156,26 +272,29 @@ function TrackDetail({ track, onOpen }: { track: Track; onOpen: (ref: DetailRef)
             >
               {track.album}
             </button>
-            {" · " + fmtDuration(track.duration)}
-          </p>
-          <div className="detail-acts">
-            <button className="hero-play" onClick={() => playTrack(track)}>
-              <Icon name="play" size={15} style={{ marginLeft: 2 }} />
-              播放
-            </button>
-          </div>
-        </div>
-      </div>
+            <span className="sep2">·</span>
+            <span>{fmtDuration(track.duration)}</span>
+          </>
+        }
+        stats={[{ value: sources.length, label: "平台", highlight: true }]}
+        actions={
+          <button className="play-all" onClick={() => playTrack(track)}>
+            <Icon name="play" size={15} style={{ marginLeft: 2 }} />
+            播放
+          </button>
+        }
+      />
 
-      <div className="detail-lyrics">
+      <div className="track-lyrics">
         {loading ? (
-          <p className="detail-hint">正在加载歌词</p>
+          <p className="track-hint">正在加载歌词</p>
         ) : lines.length === 0 ? (
-          <p className="detail-hint">暂无歌词。</p>
+          <p className="track-hint">暂无歌词。</p>
         ) : (
-          lines.slice(0, 40).map((l, i) => (
-            <p className="dl-line" key={i}>
+          lines.slice(0, 100).map((l, i) => (
+            <p className={"tl-line" + (i === at ? " is-on" : "")} key={i}>
               {l.text || " "}
+              {l.trans ? <span className="tl-trans">{l.trans}</span> : null}
             </p>
           ))
         )}
@@ -184,7 +303,6 @@ function TrackDetail({ track, onOpen }: { track: Track; onOpen: (ref: DetailRef)
   );
 }
 
-/* 详情页的「播放全部」：把这页曲目整张塞进队列，而不是只播第一首。 */
 function PlayAll({ list }: { list: Track[] }) {
   if (list.length === 0) return null;
   return (
@@ -216,6 +334,16 @@ export function DetailPage({ detail }: { detail: DetailRef }) {
     loadDetail(detail)
       .then((d) => {
         if (alive) setLoaded(d);
+        if (d.kind === "album") {
+          void completeAlbum(d.album).then((album) => {
+            if (alive) setLoaded((current) => (current?.kind === "album" ? { ...current, album } : current));
+          });
+        }
+        if (d.kind === "artist") {
+          void completeArtist(d.artist).then((artist) => {
+            if (alive) setLoaded((current) => (current?.kind === "artist" ? { ...current, artist } : current));
+          });
+        }
       })
       .catch((e: unknown) => {
         if (alive) setError(e instanceof Error ? e.message : "获取失败");
@@ -236,81 +364,65 @@ export function DetailPage({ detail }: { detail: DetailRef }) {
     if (!loaded || loaded.kind === "track") return null;
     if (loaded.kind === "album") {
       const { album } = loaded;
+      const total = tracks.reduce((sum, t) => sum + (t.duration || 0), 0);
       return (
-        <div className="detail-head">
-          <Cover
-            seed={album.name}
-            src={album.cover}
-            size={176}
-            radius={12}
-            badges={album.sources ?? [album.source]}
-          />
-          <div className="detail-meta">
-            <span className="page-kicker">
-              专辑
-              <ProviderTags ids={album.sources ?? [album.source]} />
-            </span>
-            <h1 className="detail-title">{album.name}</h1>
-            <p className="detail-sub">
-              <button className="detail-link" onClick={() => onOpen({ kind: "artist", name: album.artist })}>
+        <DetailHeader
+          art={<Cover seed={album.name} src={album.cover} size={186} radius={12} />}
+          en="ALBUM"
+          kicker="专辑"
+          title={album.name}
+          meta={
+            <>
+              <button className="dp-link" onClick={() => onOpen({ kind: "artist", name: album.artist })}>
                 {album.artist}
               </button>
-              {album.year ? " · " + album.year : ""} · {tracks.length} 首
-            </p>
-            <PlayAll list={tracks} />
-          </div>
-        </div>
+              {album.year ? (
+                <>
+                  <span className="sep2">·</span>
+                  <span>{album.year}</span>
+                </>
+              ) : null}
+            </>
+          }
+          stats={[
+            { value: tracks.length, label: "曲目" },
+            { value: total > 0 ? fmtSpan(total) : "—", label: "时长" },
+            { value: album.sources?.length ?? 1, label: "平台", highlight: true },
+          ]}
+          actions={<PlayAll list={tracks} />}
+        />
       );
     }
     if (loaded.kind === "artist") {
       const { artist } = loaded;
       return (
-        <div className="detail-head">
-          <Cover
-            seed={artist.name}
-            src={artist.cover}
-            size={176}
-            radius={88}
-            badges={artist.sources ?? [artist.source]}
-          />
-          <div className="detail-meta">
-            <span className="page-kicker">
-              艺人
-              <ProviderTags ids={artist.sources ?? [artist.source]} />
-            </span>
-            <h1 className="detail-title">{artist.name}</h1>
-            <p className="detail-sub">
-              {tracks.length} 首歌曲 · {artist.albumCount ?? loaded.albums.length} 张专辑
-            </p>
-            {artist.briefDesc ? <p className="detail-brief">{artist.briefDesc}</p> : null}
-            <PlayAll list={tracks.slice(0, 10)} />
-          </div>
-        </div>
+        <DetailHeader
+          round
+          art={<Cover seed={artist.name} src={artist.cover} size={186} radius={93} />}
+          en="ARTIST"
+          kicker="艺人"
+          title={artist.name}
+          stats={[
+            { value: tracks.length, label: "首歌曲" },
+            { value: artist.albumCount ?? loaded.albums.length, label: "张专辑" },
+            { value: artist.sources?.length ?? 1, label: "平台", highlight: true },
+          ]}
+          actions={<PlayAll list={tracks.slice(0, 10)} />}
+          brief={artist.briefDesc || undefined}
+        />
       );
     }
     const { playlist } = loaded;
     return (
-      <div className="detail-head">
-        <Cover
-          seed={playlist.name}
-          src={playlist.cover}
-          size={176}
-          radius={12}
-          badges={playlist.sources ?? [playlist.source]}
-        />
-        <div className="detail-meta">
-          <span className="page-kicker">
-            {playlist.owned ? "我的歌单" : "歌单"}
-            <ProviderTags ids={playlist.sources ?? [playlist.source]} />
-          </span>
-          <h1 className="detail-title">{playlist.name}</h1>
-          <p className="detail-sub">
-            {playlist.creator ? playlist.creator + " · " : ""}
-            {playlist.count || tracks.length} 首
-          </p>
-          <PlayAll list={tracks} />
-        </div>
-      </div>
+      <DetailHeader
+        art={<Cover seed={playlist.name} src={playlist.cover} size={186} radius={12} />}
+        en="PLAYLIST"
+        kicker={playlist.owned ? "我的歌单" : "歌单"}
+        title={playlist.name}
+        meta={playlist.creator ? <span>{playlist.creator}</span> : undefined}
+        stats={[{ value: playlist.count || tracks.length, label: "曲目" }]}
+        actions={<PlayAll list={tracks} />}
+      />
     );
   })();
 
@@ -338,14 +450,14 @@ export function DetailPage({ detail }: { detail: DetailRef }) {
       ) : null}
 
       {loaded && loaded.kind !== "artist" && loaded.kind !== "track" && tracks.length > 0 ? (
-        <TrackList tracks={tracks} onOpen={onOpen} />
+        <TrackList tracks={tracks} onOpen={onOpen} hideSource={loaded.kind === "album"} />
       ) : null}
 
       {loaded && loaded.kind === "artist" ? (
         <>
           <h2 className="section-title">热门歌曲</h2>
           {tracks.length > 0 ? (
-            <TrackList tracks={tracks.slice(0, 10)} onOpen={onOpen} />
+            <TrackList tracks={tracks.slice(0, 10)} onOpen={onOpen} hideSource />
           ) : (
             <p className="detail-hint">该歌手暂无可用曲目。</p>
           )}

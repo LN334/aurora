@@ -30,6 +30,8 @@ export type Track = {
   cover?: string | null;
   /** 第一艺人的平台 id，行内点歌手名跳转用 */
   artistId?: string | null;
+  /** 每位艺人的平台 id，与 artist 拆开的顺序一致；对不上时为 null */
+  artistRefs?: { id: string | null; name: string }[];
   /** 专辑的平台 id，行内点专辑名跳转用 */
   albumId?: string | null;
   /** 平台内的原始 id，合并时不需要，取流时才用 */

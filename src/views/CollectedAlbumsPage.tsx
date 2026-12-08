@@ -33,14 +33,6 @@ export function CollectedAlbumsPage() {
 
   return (
     <div className="page">
-      <div className="page-kicker">音乐库</div>
-      <div className="lib-head">
-        <div>
-          <h1 className="page-title">收藏专辑</h1>
-          <div className="lib-sub">{collected.length} 张</div>
-        </div>
-      </div>
-
       <ArtWall
         bare
         items={collected.map((a) => ({

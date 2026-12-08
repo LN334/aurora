@@ -45,6 +45,8 @@ function toTrack(song: QqSong): Track {
     album: song.album?.name ?? "",
     albumId: song.album?.id ? String(song.album.id) : null,
     artistId: song.artists[0]?.id ? String(song.artists[0].id) : null,
+    /* 跳艺人页用 mid：数字 id 只在本机缓存里有，别的接口不认。 */
+    artistIds: song.artists.map((a) => (a.mid ? a.mid : a.id ? String(a.id) : null)),
     duration: Math.round(song.duration || 0),
     cover: song.album?.picUrl ?? null,
     fee: song.fee ?? 0,

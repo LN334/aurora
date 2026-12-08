@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import type { LyricSnapshotWire } from "../bridge/env";
 import { wordProgress } from "../features/player/lyrics";
+import { Icon } from "../ui/Icon";
 
 const SIZE_KEY = "aurora.lyric.size";
 const SIZES = [20, 24, 28, 32, 36];
@@ -151,9 +152,15 @@ export function LyricWin() {
 
       {hover && (
         <div className="lw-tools" ref={tools}>
-          <button className="lw-btn" onClick={() => window.aurora?.lyric.command("prev")} title="上一首">⏮</button>
-          <button className="lw-btn" onClick={() => window.aurora?.lyric.command("toggle")} title="播放/暂停">⏯</button>
-          <button className="lw-btn" onClick={() => window.aurora?.lyric.command("next")} title="下一首">⏭</button>
+          <button className="lw-btn" onClick={() => window.aurora?.lyric.command("prev")} title="上一首">
+            <Icon name="prev" size={14} />
+          </button>
+          <button className="lw-btn" onClick={() => window.aurora?.lyric.command("toggle")} title="播放/暂停">
+            <Icon name={playing ? "pause" : "play"} size={14} />
+          </button>
+          <button className="lw-btn" onClick={() => window.aurora?.lyric.command("next")} title="下一首">
+            <Icon name="next" size={14} />
+          </button>
           <span className="lw-gap" />
           <button className="lw-btn" onClick={() => step(-1)} title="字号减小">A-</button>
           <button className="lw-btn" onClick={() => step(1)} title="字号增大">A+</button>

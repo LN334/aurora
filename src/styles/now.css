@@ -494,3 +494,5 @@
   transition: background 140ms, border-color 140ms;
 }
 .np-back-live:hover { background: rgba(30, 30, 42, 0.92); border-color: rgba(255, 255, 255, 0.32); }
+
+.np-artist { display: inline-flex; align-items: baseline; }

@@ -34,6 +34,8 @@ export interface Track {
   fee: number;
   /** 第一艺人的平台 id。行内点歌手名要跳艺人页，靠它。 */
   artistId: string | null;
+  /** 每位艺人的平台 id，与 artists 一一对应；对不上的位置留 null。 */
+  artistIds?: (string | null)[];
 }
 
 export interface Album {

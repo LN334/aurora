@@ -27,6 +27,10 @@ export function trackFromProvider(s: ProviderTrack): Track {
     album: s.album,
     albumId: s.albumId,
     artistId: s.artistId,
+    artistRefs: s.artists.map((name, i) => ({
+      id: s.artistIds?.[i] ?? (i === 0 ? s.artistId ?? null : null),
+      name,
+    })),
     duration: s.duration,
     source: s.provider as SourceId,
     cover: httpsUrl(s.cover),

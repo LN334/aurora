@@ -1,34 +1,39 @@
-import { useMemo } from "react";
 import { usePlatformLikes } from "../features/library/likes";
-import { mergeTracks } from "../features/library/merge";
-import { usePlayer } from "../features/player/store";
+import { useView } from "../app/view";
 import { TrackList } from "../ui/TrackList";
 
-const fmt = (n: number) => new Intl.NumberFormat("zh-CN").format(n);
-
+/**
+ * 喜欢页只放平台账号里的红心。
+ *
+ * 本机文件没有「喜欢」这件事——本地只有下载，所以下载过的歌不会出现在这里，
+ * 本地那枚心标也不再混进来。数字与首页快捷卡、侧栏计数共用同一份平台账。
+ * 页头与其它库页一致，直接进列表。
+ */
 export function LikedPage() {
-  const local = usePlayer((s) => s.likes);
-  const platform = usePlatformLikes((s) => s.tracks);
+  const tracks = usePlatformLikes((s) => s.tracks);
   const loading = usePlatformLikes((s) => s.loading);
-  const tracks = useMemo(() => mergeTracks([...platform, ...local]), [platform, local]);
+  const setView = useView((s) => s.setView);
+
+  if (tracks.length === 0) {
+    return (
+      <div className="page">
+        <div className="lib-void">
+          <p className="lib-void-text">
+            {loading ? "正在加载喜欢的音乐" : "登录后同步平台收藏。四家平台收藏的歌曲会合并在这。"}
+          </p>
+          {!loading ? (
+            <button className="btn" onClick={() => setView("account")}>
+              去登录
+            </button>
+          ) : null}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="page">
-      <div className="page-kicker">音乐库</div>
-      <div className="lib-head">
-        <div>
-          <h1 className="page-title">我喜欢的音乐</h1>
-          <div className="lib-sub">
-            {tracks.length > 0 ? `${fmt(tracks.length)} 首` : loading ? "正在加载" : "暂无喜欢的歌"}
-          </div>
-        </div>
-      </div>
-
-      {tracks.length > 0 ? (
-        <TrackList tracks={tracks} />
-      ) : (
-        <div className="lib-empty">暂无收藏。可在播放条或列表点击红心添加。</div>
-      )}
+      <TrackList tracks={tracks} />
     </div>
   );
 }

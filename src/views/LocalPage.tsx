@@ -25,9 +25,6 @@ export function LocalPage() {
 
   return (
     <div className="page">
-      <div className="page-kicker">音乐库</div>
-      <h1 className="page-title">本机</h1>
-
       <div className="local-top">
         <span className="local-stat">
           {tracks.length} 首 · {dirs.length} 个文件夹

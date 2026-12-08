@@ -111,8 +111,15 @@ function toTrack(item: unknown): Track {
     album: str(album.name),
     albumId: album.id ? str(album.id) : null,
     artistId: artists[0] && artists[0].id ? str(artists[0].id) : null,
+    artistIds: artists.map((a) => (a.id ? str(a.id) : null)),
     duration: Math.round(Number(base.duration_ms ?? 0) / 1000),
-    cover: coverOf(display.cover_url),
+    /* 部分条目 display_info 不带封面，退到 base/album 那几份，否则这首在列表里就是一块色 */
+    cover:
+      coverOf(display.cover_url) ??
+      coverOf(display.url_cover) ??
+      coverOf(base.cover_url) ??
+      coverOf(base.pic_url) ??
+      coverOf(album.cover_url),
     fee: 0,
   };
 }

@@ -120,7 +120,10 @@ export default function App() {
   if (detail) page = <DetailPage detail={detail} />;
 
   return (
-    <div className={"app" + (view === "now" ? " is-now" : "")} data-motion={reduceMotion ? "off" : "on"}>
+    <div
+      className={"app" + (view === "now" && !detail ? " is-now" : "")}
+      data-motion={reduceMotion ? "off" : "on"}
+    >
       <Wallpaper />
       <div className="paper" />
       <Topbar />

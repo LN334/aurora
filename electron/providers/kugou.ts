@@ -50,6 +50,7 @@ function toTrack(song: KugouSong): Track {
     album: song.album?.name ?? "",
     albumId: song.albumId || (song.album?.id ?? null),
     artistId: song.artists[0]?.id ? String(song.artists[0].id) : null,
+    artistIds: song.artists.map((a) => (a.id ? String(a.id) : null)),
     duration: Math.round(song.duration || 0),
     cover: song.album?.picUrl ?? null,
     fee: song.fee ?? 0,

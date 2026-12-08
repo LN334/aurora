@@ -7,6 +7,7 @@ import { Icon, type IconName } from "../ui/Icon";
 import { useDiscover, useCatalog } from "../features/catalog/store";
 import { trackFromProvider } from "../features/library/fromProvider";
 import { useCollectedAlbums } from "../features/library/collections";
+import { usePlatformLikes } from "../features/library/likes";
 import type { ProviderTrack } from "../bridge/env";
 import type { Playlist, SourceId, Track } from "../features/library/model";
 import { usePlayer } from "../features/player/store";
@@ -220,7 +221,6 @@ export function HomePage() {
   const setView = useView((s) => s.setView);
   const openDetail = useView((s) => s.openDetail);
   const playTrack = usePlayer((s) => s.playTrack);
-  const likes = usePlayer((s) => s.likes);
   const recentList = usePlayer((s) => s.recent);
   const enabledPlatforms = useSettings((s) => s.value.enabledProviders);
 
@@ -228,24 +228,25 @@ export function HomePage() {
   const playlists = useCatalog((s) => s.playlists);
   const morePlaylists = useCatalog((s) => s.morePlaylists);
   /*
-   * 推荐歌单的「换一批」是真换：池子按 12 张一页往后挪，挪到底再按页向平台要一屏。
-   * 早先那版是把同一批卡片整体平移两位，十二张里十张重复，一眼就看得出没换。
+   * 推荐歌单的「换一批」是真换：池子按 18 张（六列三行）一页往后挪，挪到底再按页
+   * 向平台要一屏。早先那版是把同一批卡片整体平移两位，十二张里十张重复，一眼就
+   * 看得出没换。
    */
   const [plPage, setPlPage] = useState(0);
   const [plExtra, setPlExtra] = useState<Playlist[]>([]);
   const plPool = plExtra.length > 0 ? [...playlists, ...plExtra] : playlists;
-  const plPages = Math.max(1, Math.floor(plPool.length / 12));
+  const plPages = Math.max(1, Math.floor(plPool.length / 18));
   /* 起始页由进页次数决定：这次进来先看第 seed 页，换一批再往后挪 */
   const plAt = (plPage + seed) % plPages;
-  let plList = plPool.slice(plAt * 12, plAt * 12 + 12);
+  let plList = plPool.slice(plAt * 18, plAt * 18 + 18);
   /* 最后一页不满就回到首批：宁可重复一轮，也不留半行空位。 */
-  if (plList.length < 12 && plPool.length >= 12) plList = plPool.slice(0, 12);
+  if (plList.length < 18 && plPool.length >= 18) plList = plPool.slice(0, 18);
 
   const turnPlaylists = () => {
     const next = plPage + 1;
     /* 按「起点 + 已翻页数」算到底没有：起点是 seed，不能只看 plPage */
     if (plPage + seed + 1 >= plPages && plPool.length > 0) {
-      void morePlaylists(Math.ceil(plPool.length / 12)).then((more) => {
+      void morePlaylists(Math.ceil(plPool.length / 18)).then((more) => {
         if (more.length > 0) setPlExtra((prev) => [...prev, ...more]);
       });
     }
@@ -344,6 +345,9 @@ export function HomePage() {
     };
   });
 
+  /* 喜欢是平台账号里的红心：卡片数字与点进去那一页必须是同一份账 */
+  const likedTracks = usePlatformLikes((s) => s.tracks);
+
   /* 三张快捷卡的数字与封面都来自真状态：喜欢过几首、真播过几首、这次取到几个歌单 */
   const quickAll: {
     key: string;
@@ -356,10 +360,10 @@ export function HomePage() {
     {
       key: "liked",
       title: "我喜欢的音乐",
-      sub: likes.length > 0 ? `${likes.length} 首` : "暂无喜欢的歌",
+      sub: likedTracks.length > 0 ? `${likedTracks.length} 首` : "登录后同步",
       icon: "heart",
       view: "liked",
-      cover: likes[0]?.cover,
+      cover: likedTracks[0]?.cover,
     },
     {
       key: "recent",

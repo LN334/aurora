@@ -157,18 +157,26 @@ export function NowPage() {
           <div className="np-meta">
             <div className="np-title">{track.title}</div>
             <div className="np-sub">
-              <button
-                className="np-link"
-                onClick={() =>
-                  openDetail({
-                    kind: "artist",
-                    id: track.artistId ? track.source + ":" + track.artistId : undefined,
-                    name: track.artist.split(" / ")[0],
-                  })
-                }
-              >
-                {track.artist}
-              </button>
+              {(track.artistRefs?.length
+                ? track.artistRefs
+                : track.artist.split(" / ").map((name, i) => ({ id: i === 0 ? (track.artistId ?? null) : null, name }))
+              ).map((ar, i) => (
+                <span className="np-artist" key={ar.name + i}>
+                  {i > 0 ? <span className="np-dot">/</span> : null}
+                  <button
+                    className="np-link"
+                    onClick={() =>
+                      openDetail({
+                        kind: "artist",
+                        id: ar.id ? track.source + ":" + ar.id : undefined,
+                        name: ar.name,
+                      })
+                    }
+                  >
+                    {ar.name}
+                  </button>
+                </span>
+              ))}
               {track.album ? (
                 <>
                   <span className="np-dot">·</span>

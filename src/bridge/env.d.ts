@@ -48,6 +48,7 @@ export type ProviderTrack = {
   cover: string | null;
   fee: number;
   artistId: string | null;
+  artistIds?: (string | null)[];
 };
 
 export type ProviderCover = string | null;

@@ -3,6 +3,7 @@ import { likedTracks, recentTracks, roamQueue } from "../library/mock";
 import { SOURCE_LABEL, type Track } from "../library/model";
 import { loadLikes, loadLast, loadRecent, pushRecent, saveLikes } from "./persist";
 import { syncLike } from "../library/likeSync";
+import { usePlatformLikes } from "../library/likes";
 import { nextRate } from "./engine";
 import { fetchRoam } from "./roam";
 
@@ -292,16 +293,21 @@ export const usePlayer = create<PlayerStore>((set, get) => ({
 
   like: (track) => {
     const s = get();
-    const had = s.likes.some((t) => t.id === track.id);
-    const likes = had ? s.likes.filter((t) => t.id !== track.id) : [track, ...s.likes];
+    const before = s.likes;
+    const had = before.some((t) => t.id === track.id);
+    const likes = had ? before.filter((t) => t.id !== track.id) : [track, ...before];
     saveLikes(likes);
     set({ likes });
     void syncLike(track, !had).then((result) => {
       if (result.ok) {
+        /* 喜欢页读的是平台账，写完立刻回读一次，免得红心亮了列表没变 */
+        void usePlatformLikes.getState().refresh();
         const name = SOURCE_LABEL[result.provider] ?? result.provider;
         set({ notice: { text: had ? "已从" + name + "取消收藏" : "已收藏到" + name } });
       } else if (!("skipped" in result)) {
-        set({ notice: { text: result.message, tone: "warn" } });
+        /* 平台那边没收到就回滚，别留一个只在本地亮着的红心 */
+        saveLikes(before);
+        set({ likes: before, notice: { text: result.message, tone: "warn" } });
       }
     });
   },
