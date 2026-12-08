@@ -145,6 +145,7 @@ export function LyricWin() {
               ))
             : text || " "}
         </span>
+        {current?.trans ? <span className="lw-trans">{current.trans}</span> : null}
         {next?.text && <span className="lw-next">{next.text}</span>}
       </div>
 

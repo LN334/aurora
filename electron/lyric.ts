@@ -28,6 +28,8 @@ export interface OverlayLine {
   t: number;
   end: number;
   text: string;
+  /** 译文；没有就是 undefined —— 不写空串，快照能省一点。 */
+  trans?: string;
   /** 逐字时间轴。空数组表示这行只能整行推。 */
   words: OverlayWord[];
 }
@@ -268,6 +270,7 @@ function sanitize(value: unknown): OverlaySnapshot | null {
         t,
         end: Math.max(t, ms(line.end)),
         text: line.text.slice(0, 400),
+        trans: typeof line.trans === "string" && line.trans.trim() ? line.trans.slice(0, 400) : undefined,
         words,
       });
     }

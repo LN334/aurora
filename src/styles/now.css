@@ -162,7 +162,19 @@
  * 渐变必须落在内层 span 上——button 自己的 background-clip: text 在 Chromium
  * 里不生效，颜色会整行透明看不见。
  */
+/*
+ * 主文一行，译文一行小字。两行加起来仍在 60px 的槽里，不会顶到下一句：
+ * 主文 19px × 1.3 ≈ 25，译文 12px × 1.35 ≈ 16。
+ */
 .np-text {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1px;
+  max-width: 100%;
+}
+
+.np-main {
   position: relative;
   display: block;
   max-width: 100%;
@@ -170,6 +182,24 @@
   white-space: nowrap;
   text-overflow: ellipsis;
 }
+
+/* 译文只占一行：跨行的长注释会把当前行总高顶出槽外。 */
+.np-trans {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.35;
+  letter-spacing: 0.01em;
+  color: rgba(244, 244, 248, 0.3);
+  transition: color 260ms ease;
+}
+
+.np-line.on .np-trans { color: rgba(244, 244, 248, 0.62); }
+.np-line.past .np-trans { color: rgba(244, 244, 248, 0.18); }
 
 .np-base {
   color: rgba(244, 244, 248, 0.36);

@@ -43,3 +43,28 @@ test("单字进度落在字内比例上", () => {
   assert.equal(wordProgress(word, word.t - 1), 0);
   assert.equal(wordProgress(word, word.end + 1), 1);
 });
+
+test("译文按时间戳对齐，写法不同也能对上", () => {
+  const lines = parseLrc(
+    "[00:01.00]你好\n[00:05.00]再见",
+    ["[0:01.000]Hello\n[0:05.000]Bye"],
+  );
+  assert.equal(lines[0].trans, "Hello");
+  assert.equal(lines[1].trans, "Bye");
+});
+
+test("译文缺行时留空，不按顺序顶行", () => {
+  const lines = parseLrc("[00:01.00]你好\n[00:05.00]再见", ["[00:05.000]Bye"]);
+  assert.equal(lines[0].trans, null);
+  assert.equal(lines[1].trans, "Bye");
+});
+
+test("同一时间戳的译文只取第一条", () => {
+  const lines = parseLrc("[00:01.00]你好", ["[00:01.000]Hello\n[00:01.000]Hi"]);
+  assert.equal(lines[0].trans, "Hello");
+});
+
+test("没有译文文档时 trans 为 null", () => {
+  const lines = parseLrc("[00:01.00]你好");
+  assert.equal(lines[0].trans, null);
+});

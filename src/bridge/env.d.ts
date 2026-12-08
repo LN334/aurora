@@ -207,7 +207,7 @@ export interface LyricWordWire {
   text: string;
 }
 export interface LyricSnapshotWire {
-  lines: { t: number; end: number; text: string; words: LyricWordWire[] }[];
+  lines: { t: number; end: number; text: string; trans?: string; words: LyricWordWire[] }[];
   title: string;
   artist: string;
   duration: number;

@@ -30,14 +30,9 @@ body {
   gap: 3px;
   padding: 9px 22px 11px;
   border-radius: 14px;
-  background: rgba(9, 9, 13, 0.6);
-  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.34);
-  -webkit-app-region: drag;
-}
-
-.lw-bar.is-locked {
+  /* 歌词直接压在壁纸上：底板会把「悬浮」变成「一块黑色贴片」。 */
   background: transparent;
-  box-shadow: none;
+  -webkit-app-region: drag;
 }
 
 .lw-line {
@@ -60,7 +55,8 @@ body {
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  filter: drop-shadow(0 2px 12px rgba(0, 0, 0, 0.55));
+  /* 没有底板，靠两层阴影压住浅色壁纸：近处描边 + 远处扩散。 */
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.62)) drop-shadow(0 3px 16px rgba(0, 0, 0, 0.45));
 }
 
 .lw-line.is-idle {
@@ -96,9 +92,23 @@ body {
   clip-path: inset(0 calc(100% - var(--lw-p, 0%)) 0 0);
 }
 
+.lw-trans {
+  font-size: calc(var(--lw-size, 28px) * 0.44);
+  font-weight: 500;
+  line-height: 1.3;
+  letter-spacing: 0.01em;
+  color: rgba(255, 255, 255, 0.62);
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.7);
+}
+
 .lw-next {
   font-size: 12px;
-  color: rgba(255, 255, 255, 0.42);
+  color: rgba(255, 255, 255, 0.46);
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.7);
   max-width: 100%;
   white-space: nowrap;
   overflow: hidden;

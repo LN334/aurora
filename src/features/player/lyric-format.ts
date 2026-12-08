@@ -1,6 +1,13 @@
 /** 一个字：起点、终点、文本。行级来源会在下面被合成成这个形状。 */
 export type LyricWord = { t: number; end: number; text: string };
-export type LyricLine = { t: number; end: number; text: string; words: LyricWord[] };
+export type LyricLine = {
+  t: number;
+  end: number;
+  text: string;
+  words: LyricWord[];
+  /** 同时间戳的译文；对不上就是 null，不猜。 */
+  trans: string | null;
+};
 
 const LINE_TAG = /^\[(\d{1,2}):(\d{2}(?:\.\d{1,3})?)\](.*)$/;
 const WORD_TAG = /<(\d{1,2}):(\d{2}(?:\.\d{1,3})?)>([^<]*)/g;
@@ -98,15 +105,22 @@ function estimateEnd(text: string, start: number, next: number | undefined): num
  *
  * 上游给逐字（网易云 yrc、酷狗 KRC、汽水 KRC 都在主进程转成这个形状）就保留
  * 逐字；只给行级就按权重合成一份，让两种来源在渲染层长得一样。
+ *
+ * 译文按「毫秒整数」当键挂在主行上：两份文档的时间戳写法可能不同（[00:03.10]
+ * 与 [0:03.100]），归一化到毫秒就不会错位；对不上的行宁可没有译文，也不按顺序
+ * 硬配——配错一行，整首歌词的翻译都会串行。
  */
-export function parseLrc(raw: string): LyricLine[] {
+export function parseLrc(raw: string, extras: (string | null | undefined)[] = []): LyricLine[] {
   const rows: { t: number; text: string; words: LyricWord[] }[] = [];
+  const seen = new Set<number>();
   for (const rawLine of raw.split(/\r?\n/)) {
     const line = rawLine.trim();
     if (!line) continue;
     const m = LINE_TAG.exec(line);
     if (!m) continue;
     const t = toSec(m[1], m[2]);
+    const key = timeKey(t);
+    if (seen.has(key)) continue;
     const body = m[3];
     if (!body.trim()) continue;
 
@@ -128,9 +142,12 @@ export function parseLrc(raw: string): LyricLine[] {
 
     const text = (words.length > 0 ? words.map((x) => x.text) : [body]).join("").trim();
     if (!text) continue;
+    seen.add(key);
     rows.push({ t, text, words });
   }
   rows.sort((a, b) => a.t - b.t);
+
+  const trans = translationMap(extras);
 
   return rows.map((row, index) => {
     const end = estimateEnd(row.text, row.t, rows[index + 1]?.t);
@@ -151,8 +168,38 @@ export function parseLrc(raw: string): LyricLine[] {
       end: last ? Math.max(end, last.t + 0.3) : end,
       text: row.text,
       words,
+      trans: trans.get(timeKey(row.t)) ?? null,
     };
   });
+}
+
+/** 归一化到毫秒整数：时间戳写法不同（0:3.1 / 00:03.100）也能对上。 */
+function timeKey(sec: number): number {
+  return Math.round(sec * 1000);
+}
+
+/**
+ * 把若干份扩展歌词（译文、音译）按时间键收敛成一张表。
+ *
+ * 只认时间戳，不认行号；同一时间戳出现多次时取第一份非空文本——宁可少一句，
+ * 也不让某一句的译文顶到下一句上去。
+ */
+function translationMap(extras: (string | null | undefined)[]): Map<number, string> {
+  const out = new Map<number, string>();
+  for (const extra of extras) {
+    if (!extra) continue;
+    for (const rawLine of extra.split(/\r?\n/)) {
+      const line = rawLine.trim();
+      if (!line) continue;
+      const m = LINE_TAG.exec(line);
+      if (!m) continue;
+      const text = m[3].replace(/<\d+:\d+(?:\.\d+)?>/g, "").trim();
+      if (!text) continue;
+      const key = timeKey(toSec(m[1], m[2]));
+      if (!out.has(key)) out.set(key, text);
+    }
+  }
+  return out;
 }
 
 /** 单字点亮进度：已唱 1，未唱 0，正在唱按字内比例。 */

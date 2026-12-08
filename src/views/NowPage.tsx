@@ -230,21 +230,34 @@ export function NowPage() {
                   onClick={() => seek(track.duration > 0 ? l.t / track.duration : 0)}
                 >
                   <span className="np-text">
-                    {i === index && l.words.length > 0 ? (
-                      l.words.map((w, wi) => (
-                        <span className="np-glyph" key={wi}>
-                          <span className="np-base">{w.text}</span>
-                          <span
-                            className="np-fill"
-                            style={{ "--sweep": wordProgress(w, pos) * 100 + "%" } as CSSProperties}
-                          >
-                            {w.text}
+                    <span className="np-main">
+                      {i === index && l.words.length > 0 ? (
+                        l.words.map((w, wi) => (
+                          <span className="np-glyph" key={wi}>
+                            <span className="np-base">{w.text}</span>
+                            <span
+                              className="np-fill"
+                              style={{ "--sweep": wordProgress(w, pos) * 100 + "%" } as CSSProperties}
+                            >
+                              {w.text}
+                            </span>
                           </span>
-                        </span>
-                      ))
-                    ) : (
-                      <span className="np-base">{l.text}</span>
-                    )}
+                        ))
+                      ) : (
+                        <>
+                          <span className="np-base">{l.text}</span>
+                          {i === index ? (
+                            <span
+                              className="np-fill"
+                              style={{ "--sweep": (sweep * 100).toFixed(1) + "%" } as CSSProperties}
+                            >
+                              {l.text}
+                            </span>
+                          ) : null}
+                        </>
+                      )}
+                    </span>
+                    {l.trans ? <span className="np-trans">{l.trans}</span> : null}
                   </span>
                 </button>
               ))}

@@ -31,6 +31,7 @@ export function LyricBridge() {
         t: line.t,
         end: line.end,
         text: line.text,
+        trans: line.trans ?? undefined,
         words: line.words.map((word) => ({ t: word.t, end: word.end, text: word.text })),
       })),
       title: track.title,

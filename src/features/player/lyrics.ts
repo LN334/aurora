@@ -43,7 +43,7 @@ export function useLyrics(track: Track): {
       )
       .then((res) => {
         if (!alive) return;
-        const parsed = res.ok && res.data?.lrc ? parseLrc(res.data.lrc) : [];
+        const parsed = res.ok && res.data?.lrc ? parseLrc(res.data.lrc, [res.data.translation]) : [];
         cache.set(track.id, parsed);
         setLines(parsed);
         setInstrumental(Boolean(res.ok && res.data?.instrumental));
