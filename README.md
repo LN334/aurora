@@ -2,7 +2,7 @@
 
 <p align="center"><img src="build/icon.png" width="104" height="104" alt="Aurora"></p>
 
-<p align="center">Windows 桌面音乐播放器。四个在线平台的账号与本地文件夹，合成一份曲库。</p>
+<p align="center">音乐播放器，将多个平台的曲库合成一份。</p>
 
 <p align="center">
   <a href="https://github.com/LN334/aurora/releases/latest"><img alt="版本" src="https://img.shields.io/github/v/release/LN334/aurora?label=%E7%89%88%E6%9C%AC&color=36aef3"></a>
@@ -24,8 +24,6 @@ Aurora（极光）是面向 Windows 的桌面音乐播放器，以多平台统�
 
 界面采用单窗口三分区：侧栏、内容区与播放条。播放条顶部为常驻进度线；播放页与桌面歌词共用同一份逐行歌词。设置分为外观、播放、音源、快捷键、关于五栏。
 
-当前版本 0.11.2。0.11 为界面与播放层的重写版本，与 0.10.x 不共用代码。
-
 ## 安装
 
 在 Releases 页下载 `Aurora-x.y.z-Setup.exe`，安装到当前用户目录，无需管理员权限。
@@ -34,7 +32,6 @@ Aurora（极光）是面向 Windows 的桌面音乐播放器，以多平台统�
 
 系统要求 Windows 10 / 11，64 位。
 
-首次启动进入平台选择页。未勾选的平台不参与搜索、榜单与取流，之后可在「设置 → 音源」修改。
 
 ## 功能
 
@@ -64,11 +61,6 @@ Aurora（极光）是面向 Windows 的桌面音乐播放器，以多平台统�
 
 **更新。** 通过 GitHub Releases 检查新版本，下载完成后重启安装。
 
-## 边界
-
-- 不提供曲库。Aurora 是各平台的客户端，不存储也不分发音频。
-- 不绕过付费与地区限制。可播放范围取决于账号本身的权限，界面注明具体原因。
-- 不上传数据。曲库、歌单、历史与统计均保存在本机，无遥测，无崩溃上报。
 
 ## 平台
 
