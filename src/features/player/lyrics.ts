@@ -44,7 +44,11 @@ export function useLyrics(track: Track): {
       .then((res) => {
         if (!alive) return;
         const parsed = res.ok && res.data?.lrc ? parseLrc(res.data.lrc, [res.data.translation]) : [];
-        cache.set(track.id, parsed);
+        /*
+         * 只缓存拿到的歌词。上游偶发超时，把空结果也缓存了，这首歌整场会话
+         * 都不会再问一次——用户看到的「这首没歌词」其实是那一次没请求成功。
+         */
+        if (parsed.length > 0) cache.set(track.id, parsed);
         setLines(parsed);
         setInstrumental(Boolean(res.ok && res.data?.instrumental));
       })

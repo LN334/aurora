@@ -129,7 +129,7 @@ export function LyricWin() {
 
   return (
     <div className={"lw" + (hover && !locked ? " is-hover" : "")} style={style}>
-      <div className={"lw-bar" + (locked ? " is-locked" : "")} ref={bar}>
+      <div className={"lw-bar" + (locked ? " is-locked" : "") + (playing ? "" : " is-idle")} ref={bar}>
         <span className={"lw-line" + (playing ? "" : " is-idle") + (glyphs ? " is-words" : "")}>
           {glyphs
             ? words.map((word, i) => (

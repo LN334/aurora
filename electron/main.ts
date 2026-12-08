@@ -246,12 +246,6 @@ async function captureAndExit(win: BrowserWindow, out: string) {
     }
     await new Promise((r) => setTimeout(r, 200));
   }
-  if (process.argv.includes("--probe")) {
-    const probe = await win.webContents.executeJavaScript(
-      "(()=>{const r=(s)=>{const e=document.querySelector(s);if(!e)return null;const b=e.getBoundingClientRect();return {x:Math.round(b.x),y:Math.round(b.y),w:Math.round(b.width),h:Math.round(b.height)}};const img=document.querySelector('.wp-tile img');return JSON.stringify({iw:innerWidth,ih:innerHeight,dpr:devicePixelRatio,sidebar:r('.sidebar'),page:r('.page'),row:r('.shelf-row'),aurora:!!window.aurora,wp:!!window.aurora?.wallpaper,imgSrc:img?.getAttribute('src')??null,tiles:document.querySelectorAll('.wp-tile').length,urlFor:window.aurora?.wallpaper?.urlFor?.('x')??null})})()",
-    );
-    console.log("[probe] " + probe);
-  }
   // 调试用：截桌面歌词窗（它是独立窗口，主窗的 capturePage 拍不到）。
   /* 调试用：把 updater 当前状态写盘（打包版才不是 disabled）。 */
   const updateStatePath = process.argv.find((a) => a.startsWith("--update-state="))?.slice("--update-state=".length);

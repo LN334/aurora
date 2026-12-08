@@ -15,7 +15,7 @@ import { pollHover, type Box } from "./pure/overlay-hit";
  * 一个 if 短路就让整段变死代码，锁上后再也点不到解锁。
  */
 const WIDTH = 760;
-const HEIGHT = 132;
+const HEIGHT = 152;
 const POLL_MS = 70;
 
 export interface OverlayWord {

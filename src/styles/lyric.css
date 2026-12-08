@@ -92,6 +92,21 @@ body {
   clip-path: inset(0 calc(100% - var(--lw-p, 0%)) 0 0);
 }
 
+/* 暂停时整块退到背景里：主文有 is-idle，译文与下一句跟着一起退。 */
+.lw-bar.is-idle .lw-trans,
+.lw-bar.is-idle .lw-next {
+  opacity: 0.55;
+}
+
+/* 逐字行不吃 .lw-line 的 color，要单独压一层，否则暂停时只有行级歌词变暗。 */
+.lw-bar.is-idle .lw-glyph-base {
+  color: rgba(255, 255, 255, 0.26);
+}
+
+.lw-bar.is-idle .lw-glyph-fill {
+  color: rgba(255, 255, 255, 0.62);
+}
+
 .lw-trans {
   font-size: calc(var(--lw-size, 28px) * 0.44);
   font-weight: 500;
