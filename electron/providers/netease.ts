@@ -166,7 +166,11 @@ export const neteaseProvider: Provider = {
 
   async lyrics(nativeId): Promise<Lyrics> {
     const result = await nd.neteaseLyrics(Number(nativeId));
-    return { lrc: result?.lrc ?? null, translation: result?.translation ?? null };
+    return {
+      lrc: result?.lrc ?? null,
+      translation: result?.translation ?? null,
+      instrumental: result?.instrumental,
+    };
   },
 
   async myPlaylists(): Promise<Playlist[]> {
@@ -339,8 +343,13 @@ export const neteaseProvider: Provider = {
   },
 
   async topAlbums(limit = 24, offset = 0): Promise<Album[]> {
-    const list = await nd.neteaseTopAlbums(limit, offset);
-    return list.map<Album>((a) => ({
+    /*
+     * 首页「推荐专辑」要能换批，而 album_newest 匿名只回 12 张，area/offset 都被忽略，
+     * 一页都翻不动。改取本周热门专辑（几十张）；这条挂了再退回新碟，至少还剩一页。
+     */
+    const week = await nd.neteaseWeekAlbums(limit).catch(() => []);
+    const list = week.length > 0 ? week : await nd.neteaseTopAlbums(limit, offset);
+    return list.slice(0, limit).map<Album>((a) => ({
       id: trackId("netease", a.id),
       provider: "netease",
       nativeId: String(a.id),

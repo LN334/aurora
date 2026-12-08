@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import type { LyricSnapshotWire } from "../bridge/env";
+import { wordProgress } from "../features/player/lyrics";
 
 const SIZE_KEY = "aurora.lyric.size";
 const SIZES = [20, 24, 28, 32, 36];
 const EMPTY: LyricSnapshotWire = { lines: [], title: "", artist: "", duration: 0, accent: "#8b7cff" };
 
 /** 二分找当前行：歌词按时间升序，切行要跟着时钟走。 */
-function lineAt(lines: { t: number; text: string }[], position: number): number {
+function lineAt(lines: { t: number }[], position: number): number {
   if (lines.length === 0) return -1;
   /* 前奏期间还没有命中任何一行，先显示第一行，避免条上出现空白。 */
   if (position < lines[0].t) return 0;
@@ -106,8 +107,12 @@ export function LyricWin() {
   const current = index >= 0 ? snapshot.lines[index] : null;
   const next = index + 1 < snapshot.lines.length ? snapshot.lines[index + 1] : null;
   const start = current?.t ?? 0;
-  const end = next?.t ?? start + 4;
+  const end = current?.end ?? next?.t ?? start + 4;
   const sweep = current ? Math.min(1, Math.max(0, (position - start) / Math.max(0.6, end - start))) : 0;
+
+  /* 有逐字就逐字点，没有就退回整行渐变（本地曲目、仅行级的旧快照）。 */
+  const words = current && current.words.length > 0 ? current.words : [];
+  const glyphs = words.length > 0;
 
   const title = snapshot.title || "Aurora";
   const text = current?.text || (snapshot.lines.length === 0 ? title : "");
@@ -125,7 +130,21 @@ export function LyricWin() {
   return (
     <div className={"lw" + (hover && !locked ? " is-hover" : "")} style={style}>
       <div className={"lw-bar" + (locked ? " is-locked" : "")} ref={bar}>
-        <span className={"lw-line" + (playing ? "" : " is-idle")}>{text || " "}</span>
+        <span className={"lw-line" + (playing ? "" : " is-idle") + (glyphs ? " is-words" : "")}>
+          {glyphs
+            ? words.map((word, i) => (
+                <span className="lw-glyph" key={i}>
+                  <span className="lw-glyph-base">{word.text}</span>
+                  <span
+                    className="lw-glyph-fill"
+                    style={{ "--lw-p": wordProgress(word, position) * 100 + "%" } as CSSProperties}
+                  >
+                    {word.text}
+                  </span>
+                </span>
+              ))
+            : text || " "}
+        </span>
         {next?.text && <span className="lw-next">{next.text}</span>}
       </div>
 

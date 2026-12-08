@@ -165,16 +165,7 @@ export function PlaylistsPage() {
 
   return (
     <div className="page">
-      <div className="page-kicker">音乐库</div>
-      <div className="lib-head">
-        <div>
-          <h1 className="page-title">歌单</h1>
-          <div className="lib-sub">
-            {rows.length} 张 · 我创建的 {mine.length} · 我收藏的 {saved.length}
-          </div>
-        </div>
-        {newButton}
-      </div>
+      {newButton ? <div className="page-actions">{newButton}</div> : null}
 
       {mine.length > 0 && (
         <section className="lib-section">

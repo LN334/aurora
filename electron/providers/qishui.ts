@@ -7,6 +7,7 @@ import { logLine } from "../app-log";
 import { loadSettings } from "../settings";
 import { qualityForFrom } from "../quality";
 import { cacheKey, cachedUrl, warmCache } from "../cache/warm";
+import { krcToEnhancedLrc } from "../pure/enhanced-lrc";
 import { albumsFromTracks, artistsFromTracks } from "./derive";
 import { trackId, type Album, type Artist, type Lyrics, type Playlist, type Provider, type Stream, type Track } from "./types";
 
@@ -117,23 +118,6 @@ function toTrack(item: unknown): Track {
 }
 
 /** 汽水的歌词是逐字 krc：`[起始ms,时长ms]<偏移,时长,0>字`，转成标准 LRC。 */
-function krcToLrc(content: string): string {
-  const pad = (n: number) => String(n).padStart(2, "0");
-  const out: string[] = [];
-  for (const raw of content.split("\n")) {
-    const m = /^\[(\d+),(\d+)\](.*)$/.exec(raw.trim());
-    if (!m) continue;
-    const ms = Number(m[1]);
-    const text = m[3].replace(/<\d+,\d+,\d+>/g, "").trim();
-    if (!text) continue;
-    const mm = Math.floor(ms / 60000);
-    const ss = Math.floor((ms % 60000) / 1000);
-    const cs = Math.floor((ms % 1000) / 10);
-    out.push("[" + pad(mm) + ":" + pad(ss) + "." + pad(cs) + "]" + text);
-  }
-  return out.join("\n");
-}
-
 function ok<T>(r: { ok: true; data: T } | { ok: false; error: { code: string; message: string } }): T {
   if (!r.ok) throw new Error(r.error.message || r.error.code);
   return r.data;
@@ -218,7 +202,8 @@ export const qishuiProvider: Provider = {
     if (!r.ok) return { lrc: null, translation: null };
     const entity = rec(rec(r.data).lyric_entity);
     const content = str(entity.content);
-    return { lrc: content ? krcToLrc(content) : null, translation: null };
+    /* 汽水给的也是 KRC（行头 `[开始,时长]` + 逐字标签），逐字别在转换时丢掉。 */
+    return { lrc: content ? krcToEnhancedLrc(content) : null, translation: null };
   },
 
   async artist(nativeId): Promise<{ artist: Artist; tracks: Track[]; albums: Album[] }> {

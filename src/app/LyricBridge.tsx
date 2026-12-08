@@ -27,7 +27,12 @@ export function LyricBridge() {
     if (last.current.key === key && last.current.lines === lines.length) return;
     last.current = { key, lines: lines.length };
     const snapshot: LyricSnapshotWire = {
-      lines: lines.map((line) => ({ t: line.t, text: line.text })),
+      lines: lines.map((line) => ({
+        t: line.t,
+        end: line.end,
+        text: line.text,
+        words: line.words.map((word) => ({ t: word.t, end: word.end, text: word.text })),
+      })),
       title: track.title,
       artist: track.artist,
       duration,

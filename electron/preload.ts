@@ -97,6 +97,16 @@ const tray = {
   setPlaying: (playing: boolean) => ipcRenderer.send("tray:playing", playing)
 };
 
+/** 原生系统媒体控件：状态推给主进程，按钮与拖动收回来。 */
+const smtc = {
+  report: (state: unknown) => ipcRenderer.send("smtc:state", state),
+  onEvent: (cb: (event: unknown) => void) => {
+    const handler = (_e: unknown, value: unknown) => cb(value);
+    ipcRenderer.on("smtc:event", handler);
+    return () => ipcRenderer.off("smtc:event", handler);
+  }
+};
+
 contextBridge.exposeInMainWorld("aurora", {
   platform: process.platform,
   versions: {
@@ -113,6 +123,7 @@ contextBridge.exposeInMainWorld("aurora", {
   wallpaper,
   lyric,
   tray,
+  smtc,
   cache,
   local,
   provider,

@@ -68,6 +68,34 @@ body {
   color: rgba(255, 255, 255, 0.66);
 }
 
+/*
+ * 逐字点亮：整行渐变会把字与字之间的空隙一起扫亮，长句看着像匀速擦除。
+ * 每个字一层裁切，唱完的字整字变白，正在唱的按字内进度推进。
+ */
+.lw-line.is-words {
+  background-image: none;
+  color: inherit;
+}
+
+.lw-glyph {
+  position: relative;
+  display: inline-block;
+  white-space: pre;
+}
+
+.lw-glyph-base {
+  color: rgba(255, 255, 255, 0.42);
+}
+
+.lw-glyph-fill {
+  position: absolute;
+  inset: 0;
+  color: #ffffff;
+  white-space: pre;
+  overflow: hidden;
+  clip-path: inset(0 calc(100% - var(--lw-p, 0%)) 0 0);
+}
+
 .lw-next {
   font-size: 12px;
   color: rgba(255, 255, 255, 0.42);

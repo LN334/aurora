@@ -26,10 +26,15 @@ import {
 import { createTray, destroyTray, hasTray, installThumbar, refreshTrayMenu, showTrayBalloon, type MediaCommand } from "./tray";
 import { loadSettings, saveSettings } from "./settings";
 import { installProcessLogging, logDirectory, logLine, openAppLog } from "./app-log";
+import { initSmtcIpc, startSmtc, stopSmtc } from "./smtc";
 
 // 与旧版 Aurora 的 productName 相同，默认会共用 %APPDATA%\aurora-player，
 // 两边的 settings.json、壁纸配置、缓存会互相覆盖。开发期必须先隔开。
 app.setPath("userData", path.join(app.getPath("appData"), "Aurora2"));
+
+/* 系统媒体控件按 AUMID 认人：与 native/smtc 的 helper 用同一个，音量弹窗里才显示 Aurora。 */
+app.setAppUserModelId("com.aurora.player");
+initSmtcIpc();
 
 installProcessLogging();
 openAppLog(path.join(app.getPath("userData"), "logs"), {
@@ -443,6 +448,7 @@ if (!debugRun && !app.requestSingleInstanceLock()) {
     boot("creating-window");
     const win = createMainWindow(isDev);
     mainWin = win;
+    startSmtc(win);
     installThumbar(win, playing, commandToPlayer);
     win.on("close", (event) => {
       if (quitting || !hasTray() || !loadSettings().closeToTray) return;
@@ -491,7 +497,10 @@ if (!debugRun && !app.requestSingleInstanceLock()) {
   app.on("before-quit", () => {
     quitting = true;
   });
-  app.on("will-quit", () => destroyTray());
+  app.on("will-quit", () => {
+    stopSmtc();
+    destroyTray();
+  });
   app.on("window-all-closed", () => {
     // 有托盘时关闭窗口只是收起来，真正退出走托盘菜单。
     if (process.platform !== "darwin" && !hasTray()) app.quit();

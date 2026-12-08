@@ -107,6 +107,10 @@ type PlayerStore = {
   cycleRepeat: () => void;
   /** 四态播放模式的一颗键：顺序 → 列表循环 → 单曲循环 → 随机。 */
   cycleMode: () => void;
+  /** 系统媒体控件下发的是显式值，不是「切换」，所以单独给三个设置动作。 */
+  setShuffle: (on: boolean) => void;
+  setRepeat: (mode: RepeatMode) => void;
+  setRate: (rate: number) => void;
   /** 一首自然播完时的处理：单曲循环、列表到头停下、否则往下走。 */
   onEnded: () => void;
   toggleMute: () => void;
@@ -178,6 +182,10 @@ export const usePlayer = create<PlayerStore>((set, get) => ({
 
   cycleRepeat: () =>
     set((s) => ({ repeat: s.repeat === "all" ? "one" : s.repeat === "one" ? "off" : "all" })),
+
+  setShuffle: (on) => set({ shuffle: on }),
+  setRepeat: (mode) => set({ repeat: mode }),
+  setRate: (rate) => set({ rate: Number.isFinite(rate) && rate > 0 ? rate : 1 }),
 
   /** 顺序 → 列表循环 → 单曲循环 → 随机 → 顺序。 */
   cycleMode: () =>

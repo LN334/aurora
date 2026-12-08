@@ -18,9 +18,18 @@ const WIDTH = 760;
 const HEIGHT = 132;
 const POLL_MS = 70;
 
+export interface OverlayWord {
+  t: number;
+  end: number;
+  text: string;
+}
+
 export interface OverlayLine {
   t: number;
+  end: number;
   text: string;
+  /** 逐字时间轴。空数组表示这行只能整行推。 */
+  words: OverlayWord[];
 }
 
 export interface OverlaySnapshot {
@@ -237,15 +246,29 @@ function closeWindow() {
 function sanitize(value: unknown): OverlaySnapshot | null {
   if (!value || typeof value !== "object") return null;
   const raw = value as Partial<OverlaySnapshot>;
+  const ms = (v: unknown) =>
+    typeof v === "number" && Number.isFinite(v) ? Math.max(0, v) : 0;
   const lines: OverlayLine[] = [];
   if (Array.isArray(raw.lines)) {
     for (const item of raw.lines.slice(0, 2000)) {
       if (!item || typeof item !== "object") continue;
       const line = item as Partial<OverlayLine>;
       if (typeof line.text !== "string") continue;
+      const t = ms(line.t);
+      const words: OverlayWord[] = [];
+      if (Array.isArray(line.words)) {
+        for (const rawWord of line.words.slice(0, 400)) {
+          if (!rawWord || typeof rawWord !== "object") continue;
+          const word = rawWord as Partial<OverlayWord>;
+          if (typeof word.text !== "string") continue;
+          words.push({ t: ms(word.t), end: Math.max(ms(word.t), ms(word.end)), text: word.text.slice(0, 200) });
+        }
+      }
       lines.push({
-        t: typeof line.t === "number" && Number.isFinite(line.t) ? Math.max(0, line.t) : 0,
+        t,
+        end: Math.max(t, ms(line.end)),
         text: line.text.slice(0, 400),
+        words,
       });
     }
   }

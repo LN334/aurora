@@ -1,6 +1,7 @@
 import { loadSettings } from "../settings";
 import { logLine } from "../app-log";
-import type { Capability, Provider, ProviderId, Result } from "./types";
+import { readLyricCache, writeLyricCache } from "../lyrics-cache";
+import type { Capability, Lyrics, Provider, ProviderId, Result } from "./types";
 
 /**
  * 注册表：渲染层只跟这里说话。
@@ -69,8 +70,37 @@ export async function callProvider(
     };
   }
   const startedAt = Date.now();
+  const invoke = () => (fn as AnyMethod).apply(provider, args);
+
+  /* 歌词单独一条路：先看落盘缓存，未命中再问上游，失败原地重试一次。
+     歌词在页面重开、切歌回来时会被反复要，上游偶发 reset 时重问一次的
+     成本远低于让用户看到一次空歌词。 */
+  if (method === "lyrics") {
+    const nativeId = typeof args[0] === "string" ? args[0] : "";
+    if (nativeId) {
+      const cached = readLyricCache(id, nativeId);
+      if (cached) return { ok: true, data: cached };
+    }
+    try {
+      let data: unknown;
+      try {
+        data = await invoke();
+      } catch {
+        data = await invoke();
+      }
+      if (nativeId && data) writeLyricCache(id, nativeId, data as Lyrics);
+      const elapsed = Date.now() - startedAt;
+      if (elapsed > 3000) logLine("provider", id + ".lyrics 慢 " + elapsed + "ms");
+      return { ok: true, data };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      logLine("provider", id + ".lyrics 失败 " + (Date.now() - startedAt) + "ms: " + message);
+      return { ok: false, code: "failed", message };
+    }
+  }
+
   try {
-    const data = await (fn as AnyMethod).apply(provider, args);
+    const data = await invoke();
     const elapsed = Date.now() - startedAt;
     /* 只记慢的：正常调用每秒几十次，全记会把日志冲成一片噪音 */
     if (elapsed > 3000) logLine("provider", id + "." + method + " 慢 " + elapsed + "ms");

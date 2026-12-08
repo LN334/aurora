@@ -191,6 +191,19 @@
   filter: drop-shadow(0 2px 16px rgba(0, 0, 0, 0.5));
 }
 
+/*
+ * 当前行逐字亮：每个字一个定位盒，亮层按 --sweep 从字左裁到字右。
+ * 整行裁切在逐字来源上会把字间空白一起扫过，长句看起来是匀速擦除而不是逐字。
+ * 字内保留 pre 宽度：西文的词间空格不能塌。
+ */
+.np-glyph {
+  position: relative;
+  display: inline-block;
+  white-space: pre;
+}
+
+.np-glyph .np-fill { white-space: pre; }
+
 @media (max-width: 1240px) {
   .np-body { grid-template-columns: 300px minmax(0, 1fr); gap: 48px; }
   .np-cover .cover { width: 300px !important; height: 300px !important; }
@@ -425,3 +438,29 @@
   transition: color .14s ease, background .14s ease;
 }
 .rate-btn:hover { color: var(--text); background: rgba(255,255,255,.06); }
+
+/* 歌词可以滚轮翻、拖动翻，翻走之后给一条回程。 */
+.np-lyrics { touch-action: pan-y; cursor: grab; }
+.np-lyrics.is-drag { cursor: grabbing; }
+.np-lyrics.is-drag .np-line { cursor: grabbing; }
+
+.np-back-live {
+  position: absolute;
+  right: 0;
+  bottom: 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 13px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 999px;
+  background: rgba(18, 18, 26, 0.86);
+  color: var(--text);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+  transition: background 140ms, border-color 140ms;
+}
+.np-back-live:hover { background: rgba(30, 30, 42, 0.92); border-color: rgba(255, 255, 255, 0.32); }

@@ -55,9 +55,9 @@ function interleave<T>(rows: T[][]): T[] {
   return out;
 }
 
-async function gather(kind: DiscoverKind, limit: number) {
+async function gather(kind: DiscoverKind, limit: number, offset = 0) {
   const ids = await withCap("discover");
-  const rows = await Promise.all(ids.map((id) => callOne<Row>(id, "discover", [kind, limit])));
+  const rows = await Promise.all(ids.map((id) => callOne<Row>(id, "discover", [kind, limit, offset])));
   return {
     songs: mergeTracks(interleave(rows.map((r) => (r?.songs ?? []).map(trackFromProvider)))),
     playlists: mergePlaylists(rows.flatMap((r) => (r?.playlists ?? []).map(playlistFromProvider))),
@@ -74,10 +74,15 @@ type CatalogState = {
   error: string | null;
   playlists: Playlist[];
   myPlaylists: Playlist[];
+  /** 平台新碟，首页「推荐专辑」用；与用户的收藏无关。 */
+  newAlbums: Album[];
+  /** 用户收藏的专辑，专辑页用。 */
   albums: Album[];
   artists: Artist[];
   init: () => void;
   refreshPlaylists: () => void;
+  /** 推荐歌单换到下一批：按页向平台再要一屏，不是把已有卡片挪位置。 */
+  morePlaylists: (page: number) => Promise<Playlist[]>;
   /** 启用平台变了：清缓存重拉，否则关掉的平台还会留在页面上。 */
   refresh: () => void;
 };
@@ -90,6 +95,13 @@ export const useCatalog = create<CatalogState>((set, get) => ({
   error: null,
   playlists: [],
   myPlaylists: [],
+
+  morePlaylists: async (page) => {
+    if (page < 1) return [];
+    const disc = await gather("playlists", 12, page * 12);
+    return disc.playlists;
+  },
+  newAlbums: [],
   albums: [],
   artists: [],
 
@@ -100,11 +112,12 @@ export const useCatalog = create<CatalogState>((set, get) => ({
 
     void (async () => {
       try {
-        const [disc, mineIds, albumIds, artistIds] = await Promise.all([
-          gather("playlists", 18),
+        const [disc, mineIds, albumIds, artistIds, newIds] = await Promise.all([
+          gather("playlists", 36),
           withCap("myPlaylists"),
           withCap("myAlbums"),
           withCap("myArtists"),
+          withCap("topAlbums"),
         ]);
         const mine = await Promise.all(
           mineIds.map((id) => callOne<ProviderPlaylist[]>(id, "myPlaylists", [])),
@@ -113,12 +126,20 @@ export const useCatalog = create<CatalogState>((set, get) => ({
         const albums = await Promise.all(
           albumIds.map((id) => callOne<ProviderAlbum[]>(id, "myAlbums", [])),
         );
+        /* 首页的新碟：四家各取「新碟上架」，与收藏无关。
+         * 取 36 张是给「换一批」留池子：一页 12 张，三页换完才向平台再要。 */
+        const newAlbums = await Promise.all(
+          newIds.map((id) => callOne<ProviderAlbum[]>(id, "topAlbums", [36])),
+        );
         /* 艺人页只放用户关注的：四家各取「我关注的歌手」再合并。 */
         const artists = await Promise.all(
           artistIds.map((id) => callOne<ProviderArtist[]>(id, "myArtists", [200])),
         );
         const albumList = mergeAlbums(
           interleave(albums.map((a) => (a ?? []).map(albumFromProvider))),
+        );
+        const newList = mergeAlbums(
+          interleave(newAlbums.map((a) => (a ?? []).map(albumFromProvider))),
         );
         const artistList = mergeArtists(
           interleave(artists.map((a) => (a ?? []).map(artistFromProvider))),
@@ -129,6 +150,7 @@ export const useCatalog = create<CatalogState>((set, get) => ({
         set({
           playlists: disc.playlists,
           myPlaylists: mineList,
+          newAlbums: newList,
           albums: albumList,
           artists: artistList,
           ready: true,
@@ -147,7 +169,15 @@ export const useCatalog = create<CatalogState>((set, get) => ({
 
   refresh: () => {
     started = false;
-    set({ playlists: [], myPlaylists: [], albums: [], artists: [], ready: false, error: null });
+    set({
+      playlists: [],
+      myPlaylists: [],
+      newAlbums: [],
+      albums: [],
+      artists: [],
+      ready: false,
+      error: null,
+    });
     get().init();
   },
 

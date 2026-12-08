@@ -759,6 +759,25 @@ export async function neteaseArtistAlbums(
 
 export async function neteaseLyrics(songId: number): Promise<NeteaseLyricsResult | null> {
   if (!isUsableId(songId)) return null
+
+  /** 一份回包的形状，两个接口（lyric_v1 / lyric）只差字段名。 */
+  const fromBody = (body: Record<string, unknown>): NeteaseLyricsResult | null => {
+    /* 上游标了 nolyric / uncollected 就是纯音乐或版权未收录，不是「还没取到」。 */
+    if (body.nolyric === true || body.uncollected === true) {
+      return { lrc: null, translation: null, instrumental: true }
+    }
+    const plain = asNullableString(asRecord(body.lrc).lyric)
+    const translation = asNullableString(asRecord(body.tlyric).lyric)
+    const worded = asNullableString(asRecord(body.yrc).lyric)
+    /*
+     * 逐字那份优先：它自带每句的唱点，文本也逐字拼得出整行。行级那份留着兜底，
+     * 有些歌（老歌、纯音乐、版权受限）上游只给行级。
+     */
+    const lrc = worded ? yrcToEnhancedLrc(worded) : (plain ?? null)
+    if (!lrc && !translation) return null
+    return { lrc, translation }
+  }
+
   /*
    * 一次问齐四份：行级歌词与译文、逐字歌词与逐字译文。
    *
@@ -766,31 +785,36 @@ export async function neteaseLyrics(songId: number): Promise<NeteaseLyricsResult
    * 字数匀速往前推，听起来就是「按固定时间走」而不是跟着人唱。`yv/ytv` 是逐字
    * 版本的开关，翻成 -1 之后上游才会把 yrc 一起塞回来。
    */
-  const res = await call('lyric_v1', {
-    id: songId,
-    cp: false,
-    lv: -1,
-    tv: -1,
-    rv: -1,
-    kv: -1,
-    yv: -1,
-    ytv: -1,
-    yrv: -1
-  })
-  const body = asRecord(res.body)
-  const plain = asNullableString(asRecord(body.lrc).lyric)
-  const translation = asNullableString(asRecord(body.tlyric).lyric)
-  const worded = asNullableString(asRecord(body.yrc).lyric)
+  try {
+    const res = await call('lyric_v1', {
+      id: songId,
+      cp: false,
+      lv: -1,
+      tv: -1,
+      rv: -1,
+      kv: -1,
+      yv: -1,
+      ytv: -1,
+      yrv: -1
+    })
+    const result = fromBody(asRecord(res.body))
+    if (result) return result
+  } catch (error) {
+    /* 新版接口偶发 5xx / ECONNRESET：别把整首判成无歌词，先退老接口。 */
+    console.error('[aurora] netease lyric_v1 failed:', error instanceof Error ? error.message : error)
+  }
+
   /*
-   * 逐字那份优先：它自带每句的唱点，文本也逐字拼得出整行。行级那份留在兜底，
-   * 有些歌（老歌、纯音乐、版权受限）上游只给行级。
+   * 老接口兜底。回包字段与 lyric_v1 同构（lrc/tlyric/nolyric），
+   * 但有些老歌、翻唱与长尾内容只在这一支里拿得到。
    */
-  const converted = worded ? yrcToEnhancedLrc(worded) : ''
-  const lrc = converted || plain
-  // Instrumentals are a real answer, not an error: no lyric at all is `null`,
-  // and a lyric with no translation is a lyric.
-  if (!lrc && !translation) return null
-  return { lrc, translation }
+  try {
+    const legacy = await call('lyric', { id: songId, lv: -1, tv: -1 })
+    return fromBody(asRecord(legacy.body))
+  } catch (error) {
+    console.error('[aurora] netease lyric failed:', error instanceof Error ? error.message : error)
+    return null
+  }
 }
 
 // --- 评论 ---------------------------------------------------------------
@@ -1774,14 +1798,52 @@ export async function neteaseTopArtists(limit = 30, offset = 0): Promise<Netease
     .filter((entry): entry is NeteaseFollowedArtist => entry !== null)
 }
 
-export async function neteaseTopAlbums(limit = 24, offset = 0): Promise<NeteaseCollectedAlbum[]> {
+export async function neteaseTopAlbums(
+  limit = 24,
+  offset = 0,
+  area: 'ALL' | 'ZH' | 'EA' | 'JP' | 'KR' = 'ALL'
+): Promise<NeteaseCollectedAlbum[]> {
   await bootstrapOnce()
   const res = await call('album_newest', {
-    area: 'ALL',
+    area,
     limit: clamp(limit, 1, 60),
     offset: Math.max(0, offset)
   })
   return asArray(asRecord(res.body).albums)
+    .map((entry) => {
+      const raw = asRecord(entry)
+      const albumId = asNumber(raw.id)
+      if (!albumId) return null
+      const artists = asArray(raw.artists)
+        .map((item) => asString(asRecord(item).name))
+        .filter(Boolean)
+      const artistId = asNumber(asRecord(asArray(raw.artists)[0]).id)
+      return {
+        id: albumId,
+        name: asString(raw.name),
+        coverUrl: asNullableString(raw.picUrl),
+        artistName: artists.join(' / ') || asString(asRecord(raw.artist).name),
+        artistId,
+        year: yearOf(raw.publishTime),
+        songCount: asNumber(raw.size)
+      }
+    })
+    .filter((entry): entry is NeteaseCollectedAlbum => entry !== null)
+}
+
+/**
+ * 本周热门专辑（`top_album` 的 weekData）。
+ *
+ * 首页「推荐专辑」要能换批，但 `album_newest` 匿名只回 12 张，area 与 offset 都被忽略
+ * （实测 ALL/ZH/EA 与 offset 0/12/60 返回同一批），一页都翻不动。
+ * 这条给的是本周热榜里的专辑，几十张，字段与 album_newest 的 albums 同构。
+ */
+export async function neteaseWeekAlbums(limit = 36): Promise<NeteaseCollectedAlbum[]> {
+  await bootstrapOnce()
+  const res = await call('top_album', { area: 'ALL', limit: clamp(limit, 1, 100), offset: 0 })
+  const body = asRecord(res.body)
+  const rows = asArray(body.weekData).length > 0 ? asArray(body.weekData) : asArray(body.monthData)
+  return rows
     .map((entry) => {
       const raw = asRecord(entry)
       const albumId = asNumber(raw.id)

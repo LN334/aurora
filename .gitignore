@@ -11,3 +11,11 @@ shots/
 .probe*
 .p[0-9]*.cjs
 *.tmp
+
+# 原生 SMTC 宿主的构建输入与产物
+native/smtc/.refs/
+native/smtc/.build/
+native/smtc/publish/
+native/smtc/net48/
+native/smtc/bin/
+native/smtc/obj/

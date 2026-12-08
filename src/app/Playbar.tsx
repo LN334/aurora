@@ -168,36 +168,43 @@ export function Playbar() {
 
       <div className="transport">
         <div className="transport-row">
-          {!roaming && (
-            <button
-              className={"icon-btn" + (mode !== "order" ? " on-accent" : "")}
-              data-act="mode"
-              aria-label={MODE_LABEL[mode]}
-              title={MODE_LABEL[mode]}
-              onClick={cycleMode}
-            >
-              <Icon name={MODE_ICON[mode]} size={16} />
+          <div className="transport-side left">
+            {!roaming && (
+              <button
+                className={"icon-btn" + (mode !== "order" ? " on-accent" : "")}
+                data-act="mode"
+                aria-label={MODE_LABEL[mode]}
+                title={MODE_LABEL[mode]}
+                onClick={cycleMode}
+              >
+                <Icon name={MODE_ICON[mode]} size={16} />
+              </button>
+            )}
+            <button className="icon-btn" aria-label="上一首" onClick={prev}>
+              <Icon name="prev" size={19} />
             </button>
-          )}
-          <button className="icon-btn" aria-label="上一首" onClick={prev}>
-            <Icon name="prev" size={19} />
-          </button>
+          </div>
+
           <button className="play-btn" aria-label={playing ? "暂停" : "播放"} onClick={toggle}>
             <Icon name={playing ? "pause" : "play"} size={16} filled style={{ marginLeft: playing ? 0 : 2 }} />
           </button>
-          <button className="icon-btn" aria-label="下一首" onClick={next}>
-            <Icon name="next" size={19} />
-          </button>
-          {roaming && (
-            <button
-              className="icon-btn roam-toggle on"
-              data-act="roam"
-              aria-label="退出漫游" title="退出漫游"
-            onClick={() => setRoam(false)}
-            >
-              <Icon name="radio" size={16} />
+
+          <div className="transport-side right">
+            <button className="icon-btn" aria-label="下一首" onClick={next}>
+              <Icon name="next" size={19} />
             </button>
-          )}
+            {roaming && (
+              <button
+                className="icon-btn roam-toggle on"
+                data-act="roam"
+                aria-label="退出漫游"
+                title="退出漫游"
+                onClick={() => setRoam(false)}
+              >
+                <Icon name="radio" size={16} />
+              </button>
+            )}
+          </div>
         </div>
       </div>
 

@@ -1,3 +1,57 @@
+/* 推荐专辑：一行窄卡横向滑动，与上面的封面墙、下面的新歌列表都错开。 */
+.alb-strip {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 132px;
+  gap: 16px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  padding: 2px 0 6px;
+  cursor: grab;
+  user-select: none;
+}
+
+.alb-strip.is-dragging {
+  cursor: grabbing;
+}
+
+.alb-strip::-webkit-scrollbar {
+  display: none;
+}
+
+.alb-tile {
+  min-width: 0;
+  text-align: left;
+}
+
+.alb-tile .cover-wrap {
+  width: 100% !important;
+  height: auto !important;
+  aspect-ratio: 1;
+}
+
+.alb-tile-name {
+  display: block;
+  margin-top: 9px;
+  font-size: 12.5px;
+  font-weight: 540;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.7);
+}
+
+.alb-tile-sub {
+  display: block;
+  margin-top: 2px;
+  font-size: 11.5px;
+  color: var(--text-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .cover-wrap {
   position: relative;
   flex: none;
@@ -298,8 +352,8 @@
 
 .shelf-row {
   display: grid;
-  /* 列数跟着宽度走：窄窗减少列数会让封面更大，这里改成按最小列宽的自动填充。 */
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  /* 固定 6 列：首页取数是 6 的倍数，列数一改就会剩半行空位。 */
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 16px;
 }
 

@@ -201,8 +201,13 @@ export type LocalLibraryWire = {
   tracks: LocalTrackWire[];
 };
 
+export interface LyricWordWire {
+  t: number;
+  end: number;
+  text: string;
+}
 export interface LyricSnapshotWire {
-  lines: { t: number; text: string }[];
+  lines: { t: number; end: number; text: string; words: LyricWordWire[] }[];
   title: string;
   artist: string;
   duration: number;
@@ -296,6 +301,35 @@ declare global {
       tray: {
         onCommand: (cb: (command: "toggle" | "next" | "prev") => void) => () => void;
         setPlaying: (playing: boolean) => void;
+      };
+      /** 原生系统媒体控件（Windows 的 SMTC）。 */
+      smtc: {
+        report: (state: {
+          title: string;
+          artist: string;
+          album: string;
+          cover: string | null;
+          status: "playing" | "paused" | "stopped";
+          canPlay: boolean;
+          canPause: boolean;
+          canNext: boolean;
+          canPrev: boolean;
+          shuffle: boolean;
+          repeat: "off" | "all" | "one";
+          rate: number;
+        }) => void;
+        onEvent: (
+          cb: (
+            event:
+              | { t: "button"; button: string }
+              | { t: "seek"; position: number }
+              | { t: "rate"; rate: number }
+              | { t: "shuffle"; enabled: boolean }
+              | { t: "repeat"; mode: "off" | "all" | "one" }
+              | { t: "ready" }
+              | { t: "error"; message: string },
+          ) => void,
+        ) => () => void;
       };
       download: {
         list: () => Promise<DownloadRow[]>;

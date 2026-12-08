@@ -87,9 +87,16 @@ export interface SearchResult {
 }
 
 export interface Lyrics {
-  /** 原始 LRC 文本；平台没给就是 null。 */
+  /**
+   * LRC 文本；平台没给就是 null。
+   *
+   * 有逐字就写成增强 LRC（`[mm:ss.SSS]字<mm:ss.SSS>字…`），没有就是普通 LRC。
+   * 渲染层两种都吃得下：行级会在前端合成逐字的时间，不必每家各做一份。
+   */
   lrc: string | null;
   translation: string | null;
+  /** 平台明确说这是纯音乐（不是「没取到」）。 */
+  instrumental?: boolean;
 }
 
 /**

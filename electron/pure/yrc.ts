@@ -18,21 +18,7 @@ const LINE = /^\[(\d+),(\d+)\](.*)$/
 /** 一个片段的头：`(字开始,字时长,保留位)`；它后面的文本一直取到下一个左括号。 */
 const WORD = /\((\d+),(\d+),-?\d+\)([^(]*)/g
 
-/** 毫秒 → `mm:ss.SSS`。超过一小时的歌不常见，分钟位按需增长。 */
-function stamp(ms: number): string {
-  const total = Math.max(0, Math.round(ms))
-  const minutes = Math.floor(total / 60_000)
-  const seconds = Math.floor((total % 60_000) / 1000)
-  const fraction = total % 1000
-  return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}.${String(fraction).padStart(3, '0')}`
-}
-
-/**
- * 尖括号与方括号是解析器的语法，字面上出现会把它读成时间标签。
- * 歌词里真出现 `<` 的只有颜文字，换成等宽的全角字符，读起来一样。
- */
-const neutralize = (text: string): string =>
-  text.replace(/[<>\[\]]/g, (char) => (char === '<' ? '＜' : char === '>' ? '＞' : char === '[' ? '［' : '］'))
+import { neutralize, stamp } from './enhanced-lrc'
 
 /**
  * 把整份 yrc 转成增强 LRC。

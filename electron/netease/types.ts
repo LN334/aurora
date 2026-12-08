@@ -231,6 +231,8 @@ export interface NeteaseStatusResult {
 export interface NeteaseLyricsResult {
   lrc: string | null
   translation: string | null
+  /** 上游明确标了纯音乐 / 未收录：界面该说「纯音乐」，不是「暂无歌词」。 */
+  instrumental?: boolean
 }
 
 /** A pending QR login: the key to poll with, the URL and a rendered PNG. */

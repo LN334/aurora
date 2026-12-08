@@ -45,6 +45,8 @@ export function Cover({
   src?: string | null;
   badges?: string[];
 }) {
+  /* fromProvider 已统一升 https，这里再兜一层：直接拿 provider 封面传进来的调用点不会漏。 */
+  const image = src && src.startsWith("http://") ? "https://" + src.slice(7) : src;
   const logos = (badges ?? []).map((id) => providerLogo(id)).filter((u): u is string => Boolean(u));
   const badge = size >= 150 ? 24 : size >= 90 ? 18 : 14;
   const inset = size >= 90 ? 8 : 5;
@@ -52,15 +54,15 @@ export function Cover({
   return (
     <div className="cover-wrap" style={{ width: size, height: size }}>
       <div
-        className={"cover" + (src ? " cover-img" : "")}
+        className={"cover" + (image ? " cover-img" : "")}
         style={{
           width: "100%",
           height: "100%",
           borderRadius: radius,
-          ...(src ? {} : { background: coverBackground(seed) }),
+          ...(image ? {} : { background: coverBackground(seed) }),
         }}
       >
-        {src ? <img src={src} alt="" loading="lazy" /> : null}
+        {image ? <img src={image} alt="" loading="lazy" /> : null}
       </div>
       {logos.length > 0 ? (
         <span className="cover-badges" style={{ right: inset, bottom: inset, gap: badge >= 18 ? 3 : 2 }}>

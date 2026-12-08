@@ -1,4 +1,5 @@
 import { inflateSync } from 'node:zlib'
+import { krcToEnhancedLrc } from '../pure/enhanced-lrc'
 import type { KugouSong } from './types'
 
 /**
@@ -29,6 +30,8 @@ const KRC_KEY = Buffer.from([
 interface KrcLine {
   time: number
   text: string
+  /** 原始行（含 `<偏移,时长,保留位>` 逐字标签），交给 krcToEnhancedLrc 还原逐字。 */
+  raw?: string
 }
 
 /** 一份 KRC 文档：正文行 + 可选译文行（按行号与正文对齐）。 */
@@ -86,7 +89,8 @@ export function parseKrc(krc: string): KrcDocument {
     if (line) {
       lines.push({
         time: Number.parseInt(line[1], 10),
-        text: line[3].replace(KRC_WORD_TAG, '').trim()
+        text: line[3].replace(KRC_WORD_TAG, '').trim(),
+        raw
       })
       continue
     }
@@ -246,7 +250,13 @@ export async function fetchKugouLyrics(song: KugouSong): Promise<KugouLyricsPayl
   const document = parseKrc(decryptKrc(body.content))
   if (document.lines.length === 0) return null
 
-  const lrc = toLrc(document.lines)
+  /*
+   * KRC 本来带逐字（`<相对偏移,时长,保留位>`），旧实现转 LRC 时把字级时间
+   * 一起丢了，到了渲染层只能按整句匀速推。这里还原成增强 LRC：行级兜底交给
+   * 前端合成，有逐字符就一个字一个字地点亮。
+   */
+  const enhanced = krcToEnhancedLrc(document.lines.map((line) => line.raw ?? '').join('\n'))
+  const lrc = enhanced || toLrc(document.lines)
   const translation = toLrc(document.translation)
   return { lrc, translation, hasTranslation: translation.length > 0 }
 }

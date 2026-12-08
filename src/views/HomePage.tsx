@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import { Cover, coverHue } from "../ui/Cover";
 import { DiscWall } from "../ui/DiscWall";
 import { TrackList } from "../ui/TrackList";
@@ -8,7 +8,7 @@ import { useDiscover, useCatalog } from "../features/catalog/store";
 import { trackFromProvider } from "../features/library/fromProvider";
 import { useCollectedAlbums } from "../features/library/collections";
 import type { ProviderTrack } from "../bridge/env";
-import type { SourceId, Track } from "../features/library/model";
+import type { Playlist, SourceId, Track } from "../features/library/model";
 import { usePlayer } from "../features/player/store";
 import { useView } from "../app/view";
 import { useSettings } from "../features/settings/store";
@@ -33,33 +33,128 @@ type Card = {
   onPlay?: () => void;
 };
 
+/**
+ * 横条要自己接管两条输入。
+ *
+ * 鼠标只有一个竖滚轮：浏览器把 deltaY 交给页面滚动，横条原地不动，人就会以为「滑不了」。
+ * 这里把竖滚转成 scrollLeft，并支持按住拖动——拖过 4px 就吞掉那一次点击，免得顺手开了卡片。
+ */
+function useStripScroll(ref: RefObject<HTMLDivElement | null>) {
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+
+    const onWheel = (e: WheelEvent) => {
+      const dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
+      if (Math.abs(dy) <= Math.abs(e.deltaX)) return;
+      if (el.scrollWidth - el.clientWidth <= 0) return;
+      e.preventDefault();
+      el.scrollLeft += dy;
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+
+    let fromX = 0;
+    let fromLeft = 0;
+    let dragging = false;
+    let suppress = false;
+    const onClick = (e: MouseEvent) => {
+      if (!suppress) return;
+      suppress = false;
+      e.stopPropagation();
+      e.preventDefault();
+    };
+    const onDown = (e: PointerEvent) => {
+      if (e.button !== 0) return;
+      fromX = e.clientX;
+      fromLeft = el.scrollLeft;
+      dragging = false;
+    };
+    const onMove = (e: PointerEvent) => {
+      if (!fromX) return;
+      const dx = e.clientX - fromX;
+      if (!dragging && Math.abs(dx) < 4) return;
+      dragging = true;
+      el.classList.add("is-dragging");
+      el.scrollLeft = fromLeft - dx;
+    };
+    const onUp = () => {
+      if (!fromX) return;
+      fromX = 0;
+      el.classList.remove("is-dragging");
+      if (dragging) {
+        suppress = true;
+        window.setTimeout(() => {
+          suppress = false;
+        }, 400);
+      }
+      dragging = false;
+    };
+    el.addEventListener("click", onClick, true);
+    el.addEventListener("pointerdown", onDown);
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+    return () => {
+      el.removeEventListener("wheel", onWheel);
+      el.removeEventListener("click", onClick, true);
+      el.removeEventListener("pointerdown", onDown);
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+    };
+  }, [ref]);
+}
+
+/**
+ * 推荐专辑不排封面墙：歌单已经是铺满的方卡，专辑再排一堵分不出谁是谁；
+ * 也不排纵向列表，下面是「最近新歌」。这里用一行横向滑动的窄卡，换一种节奏。
+ */
+function AlbumStrip({ items, onMore }: { items: Card[]; onMore: () => void }) {
+  const strip = useRef<HTMLDivElement | null>(null);
+  useStripScroll(strip);
+  return (
+    <section className="shelf">
+      <div className="shelf-head">
+        <h2 className="shelf-title">推荐专辑</h2>
+        <button className="shelf-more" data-more="albums" onClick={onMore}>
+          换一批
+        </button>
+      </div>
+      <div className="alb-strip" ref={strip}>
+        {items.map((it) => (
+          <button className="alb-tile" key={it.id} onClick={it.onOpen}>
+            <Cover seed={it.title} src={it.cover} size={132} radius={9} badges={it.sources} />
+            <span className="alb-tile-name">{it.title}</span>
+            <span className="alb-tile-sub">{it.sub}</span>
+          </button>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 function Shelf({
   title,
   items,
   shuffle = false,
+  moreTag,
   onMore,
 }: {
   title: string;
   items: Card[];
   shuffle?: boolean;
+  /* 调试截图要点到具体那一个「换一批」，页面里有好几个 .shelf-more。 */
+  moreTag?: string;
   onMore: () => void;
 }) {
-  const [turn, setTurn] = useState(0);
-  const shown = turn === 0 ? items : [...items.slice(turn), ...items.slice(0, turn)];
-
   return (
     <section className="shelf">
       <div className="shelf-head">
         <h2>{title}</h2>
-        <button
-          className="shelf-more"
-          onClick={shuffle ? () => setTurn((t) => (t + 2) % Math.max(items.length, 1)) : onMore}
-        >
+        <button className="shelf-more" data-more={moreTag} onClick={onMore}>
           {shuffle ? "换一批" : "查看全部"}
         </button>
       </div>
       <div className="shelf-row">
-        {shown.map((it) => (
+        {items.map((it) => (
           <article className="card" key={it.id} onClick={it.onOpen}>
             <div className="card-cover">
               <Cover seed={it.title} src={it.cover} size={168} radius={10} badges={it.sources} />
@@ -85,7 +180,43 @@ function Shelf({
   );
 }
 
+/**
+ * 首页三块（推荐歌单 / 推荐专辑 / 最近新歌）每次进来都要换一批。
+ *
+ * 不能用随机数：重启后很容易正好撞回上一次那一组，看着就像没换。
+ * 记在本地，每次启动与每次从后台恢复都 +1，三块按这个数取起始页。
+ */
+const HOME_SEED_KEY = "aurora.home-seed";
+
+function bumpHomeSeed(): number {
+  try {
+    const n = ((Number(localStorage.getItem(HOME_SEED_KEY)) || 0) + 1) % 100000;
+    localStorage.setItem(HOME_SEED_KEY, String(n));
+    return n;
+  } catch {
+    /* 写不进本地时退回分钟数：同一分钟内一致，跨分钟会变 */
+    return Math.floor(Date.now() / 60000);
+  }
+}
+
+/* 同一批歌换一面：从第 n 首开始读，墙正面、编号与播放顺序跟着换 */
+function rotated<T>(list: T[], by: number): T[] {
+  if (list.length === 0) return list;
+  const k = by % list.length;
+  return k === 0 ? list : [...list.slice(k), ...list.slice(0, k)];
+}
+
 export function HomePage() {
+  /* 每次进首页、每次从后台回到前台都换一组内容 */
+  const [seed, setSeed] = useState(bumpHomeSeed);
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState === "visible") setSeed(bumpHomeSeed());
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, []);
+
   const setView = useView((s) => s.setView);
   const openDetail = useView((s) => s.openDetail);
   const playTrack = usePlayer((s) => s.playTrack);
@@ -95,10 +226,55 @@ export function HomePage() {
 
   const initCatalog = useCatalog((s) => s.init);
   const playlists = useCatalog((s) => s.playlists);
+  const morePlaylists = useCatalog((s) => s.morePlaylists);
+  /*
+   * 推荐歌单的「换一批」是真换：池子按 12 张一页往后挪，挪到底再按页向平台要一屏。
+   * 早先那版是把同一批卡片整体平移两位，十二张里十张重复，一眼就看得出没换。
+   */
+  const [plPage, setPlPage] = useState(0);
+  const [plExtra, setPlExtra] = useState<Playlist[]>([]);
+  const plPool = plExtra.length > 0 ? [...playlists, ...plExtra] : playlists;
+  const plPages = Math.max(1, Math.floor(plPool.length / 12));
+  /* 起始页由进页次数决定：这次进来先看第 seed 页，换一批再往后挪 */
+  const plAt = (plPage + seed) % plPages;
+  let plList = plPool.slice(plAt * 12, plAt * 12 + 12);
+  /* 最后一页不满就回到首批：宁可重复一轮，也不留半行空位。 */
+  if (plList.length < 12 && plPool.length >= 12) plList = plPool.slice(0, 12);
+
+  const turnPlaylists = () => {
+    const next = plPage + 1;
+    /* 按「起点 + 已翻页数」算到底没有：起点是 seed，不能只看 plPage */
+    if (plPage + seed + 1 >= plPages && plPool.length > 0) {
+      void morePlaylists(Math.ceil(plPool.length / 12)).then((more) => {
+        if (more.length > 0) setPlExtra((prev) => [...prev, ...more]);
+      });
+    }
+    setPlPage(next);
+  };
+
+  /* 目录刷新（换平台配置）后池子换了，页码与追加的批次一起作废。 */
+  useEffect(() => {
+    setPlPage(0);
+    setPlExtra([]);
+  }, [playlists]);
   const myPlaylists = useCatalog((s) => s.myPlaylists);
-  const albums = useCatalog((s) => s.albums);
+  const newAlbums = useCatalog((s) => s.newAlbums);
   const collected = useCollectedAlbums();
-  const { songs: fresh } = useDiscover("newsongs", 12);
+  /* 新歌也留三页池子：一页 12 首，换一批往后挪一页 */
+  const { songs: fresh } = useDiscover("newsongs", 36);
+
+  /* 专辑与最近新歌都按 12 一页翻，起始页同样由 seed 决定 */
+  const [albPage, setAlbPage] = useState(0);
+  const albPages = Math.max(1, Math.ceil(newAlbums.length / 12));
+  const albAt = (albPage + seed) % albPages;
+  let albList = newAlbums.slice(albAt * 12, albAt * 12 + 12);
+  if (albList.length < 12 && newAlbums.length >= 12) albList = newAlbums.slice(0, 12);
+
+  const [freshPage, setFreshPage] = useState(0);
+  const freshPages = Math.max(1, Math.ceil(fresh.length / 12));
+  const freshAt = (freshPage + seed) % freshPages;
+  let freshList = fresh.slice(freshAt * 12, freshAt * 12 + 12);
+  if (freshList.length < 12 && fresh.length >= 12) freshList = fresh.slice(0, 12);
 
   useEffect(() => {
     initCatalog();
@@ -107,7 +283,8 @@ export function HomePage() {
   /* 今日推荐取当日第一张推荐歌单的曲目：匿名也能拿到，且封面是真图 */
   const [daily, setDaily] = useState<Track[]>([]);
   const [dailyName, setDailyName] = useState("");
-  const topPlaylist = playlists[0];
+  /* 今日推荐也要换：从推荐歌单池里按进页次数挑一张当底，未登录时这一张就是整屏来源 */
+  const topPlaylist = playlists.length > 0 ? playlists[seed % playlists.length] : undefined;
   useEffect(() => {
     const topId = topPlaylist ? topPlaylist.id.slice(topPlaylist.id.indexOf(":") + 1) : "";
     let alive = true;
@@ -151,7 +328,9 @@ export function HomePage() {
 
   /* 封面墙 = 今日推荐那批，点中间那张就放它 */
   const isDaily = daily.length > 0;
-  const wall = isDaily ? daily : fresh;
+  /* 封面墙固定摊一屏：新歌池子扩到 36 只是给「换一批」用的，墙不跟着变长。
+   * 登录时每日推荐当天是固定的一批，按进页次数转一下，正面与编号每次不同。 */
+  const wall = isDaily ? rotated(daily, seed) : fresh.slice(0, 12);
   const dailyTiles = wall.map((t) => {
     const hue = 202 + (coverHue(t.title) % 96);
     return {
@@ -271,10 +450,10 @@ export function HomePage() {
         ))}
       </section>
 
-      {playlists.length > 0 && (
+      {plList.length > 0 && (
         <Shelf
-          title="平台歌单"
-          items={playlists.slice(0, 12).map((p) => ({
+          title="推荐歌单"
+          items={plList.map((p) => ({
             id: p.id,
             title: p.name,
             sub: p.count + " 首",
@@ -283,14 +462,14 @@ export function HomePage() {
             onOpen: () => openDetail({ kind: "playlist", id: p.id, name: p.name }),
           }))}
           shuffle
-          onMore={() => setView("playlists")}
+          moreTag="playlists"
+          onMore={turnPlaylists}
         />
       )}
 
-      {albums.length > 0 && (
-        <Shelf
-          title="推荐专辑"
-          items={albums.slice(0, 12).map((a) => ({
+      {newAlbums.length > 0 && (
+        <AlbumStrip
+          items={albList.map((a) => ({
             id: a.id,
             title: a.name,
             sub: a.artist,
@@ -298,8 +477,7 @@ export function HomePage() {
             cover: a.cover,
             onOpen: () => openDetail({ kind: "album", id: a.id, name: a.name }),
           }))}
-          shuffle
-          onMore={() => setView("albums")}
+          onMore={() => setAlbPage(albPage + 1)}
         />
       )}
 
@@ -307,8 +485,15 @@ export function HomePage() {
         <section className="shelf">
           <div className="shelf-head">
             <h2 className="shelf-title">最近新歌</h2>
+            <button
+              className="shelf-more"
+              data-more="newsongs"
+              onClick={() => setFreshPage(freshPage + 1)}
+            >
+              换一批
+            </button>
           </div>
-          <TrackList tracks={fresh.slice(0, 8)} onPlay={playTrack} onOpen={openDetail} />
+          <TrackList tracks={freshList} onPlay={playTrack} onOpen={openDetail} />
         </section>
       )}
 
