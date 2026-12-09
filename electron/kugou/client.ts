@@ -107,6 +107,11 @@ let boot: Promise<boolean> | null = null
 let failedAt = 0
 let cleanupWired = false
 
+/** 本地服务最近一次启动失败的原因；取码失败时上层拿它说人话。 */
+export function kugouServerDetail(): string {
+  return serverDetail
+}
+
 /** 失败后 30 秒内不再重拉，免得每次 status() 都 spawn 一次。 */
 const RETRY_COOLDOWN_MS = 30_000
 const READY_TIMEOUT_MS = 20_000

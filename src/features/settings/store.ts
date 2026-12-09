@@ -22,6 +22,8 @@ const FALLBACK: AppSettings = {
   lyricTranslation: true,
   lyricOffsetSec: 0,
   defaultRate: 1,
+  alwaysShowTopbar: false,
+  autoHidePlaybar: true,
 };
 
 type SettingsStore = {

@@ -7,6 +7,8 @@ import { useView } from "./app/view";
 import { useAudioSync } from "./features/player/useAudioSync";
 import { useHotkeys } from "./features/player/useHotkeys";
 import { useTray } from "./app/useTray";
+import { useChrome } from "./app/chrome";
+import { usePlaybarState } from "./app/usePlaybarState";
 import { LyricBridge } from "./app/LyricBridge";
 import { hideSplash, splashHeld } from "./features/boot/splash";
 import { useSettings } from "./features/settings/store";
@@ -108,6 +110,11 @@ export default function App() {
     catalogRefresh();
   }, [settingsReady, onboarded, enabledKey, catalogRefresh]);
 
+  /* 播放条与顶栏的收起都交给样式按 data 属性走，这里只把状态算出来挂上去。 */
+  const playbarState = usePlaybarState();
+  const topbarRevealed = useChrome((s) => s.topbarRevealed);
+  const alwaysShowTopbar = useSettings((s) => s.value.alwaysShowTopbar);
+
   /* 设置没回来之前什么都不画（开屏还盖着），免得 onboarded 的初值 false 让引导页闪一下。 */
   if (!settingsReady) return null;
   if (!onboarded) return <WelcomePage />;
@@ -135,6 +142,8 @@ export default function App() {
     <div
       className={"app" + (view === "now" && !detail ? " is-now" : "")}
       data-motion={reduceMotion ? "off" : "on"}
+      data-playbar={playbarState}
+      data-topbar={alwaysShowTopbar || topbarRevealed ? "shown" : "hidden"}
     >
       <Wallpaper />
       <div className="paper" />

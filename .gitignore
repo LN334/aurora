@@ -7,6 +7,7 @@ release*/
 tsconfig.tsbuildinfo
 shots/
 *.local
+.auth-state/
 .upd-feed/
 .probe*
 .p[0-9]*.cjs

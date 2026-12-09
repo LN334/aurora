@@ -42,6 +42,10 @@ export type AppSettings = {
   lyricOffsetSec: number;
   /** 新开始播放时的倍速。 */
   defaultRate: number;
+  /** 顶栏是否常显。默认收起，鼠标碰窗口顶部才滑下来。 */
+  alwaysShowTopbar: boolean;
+  /** 未播放时收起播放条，只剩底部一条细线。 */
+  autoHidePlaybar: boolean;
 };
 
 export type ProviderId = "netease" | "qq" | "kugou" | "qishui" | "bilibili" | "local";
@@ -240,7 +244,7 @@ export type UpdateState =
   | { status: "idle" }
   | { status: "disabled"; reason: string }
   | { status: "checking" }
-  | { status: "available"; version: string; notes: string | null }
+  | { status: "available"; version: string; notes: string | null; size: number }
   | { status: "latest"; version: string }
   | { status: "downloading"; percent: number; transferred: number; total: number; bps: number }
   | { status: "ready"; version: string }

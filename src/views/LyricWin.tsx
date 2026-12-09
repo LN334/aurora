@@ -68,17 +68,36 @@ export function LyricWin() {
   /* 播放中每帧外推位置：跨进程只给锚点，画面自己走。 */
   useEffect(() => {
     let raf = 0;
-    const tick = () => {
+    let lastPaint = 0;
+    const tick = (now: number) => {
+      if (document.hidden) {
+        raf = 0;
+        return;
+      }
       const base = clock.current;
-      if (base.playing) {
+      if (base.playing && now - lastPaint >= 32) {
         const drift = (performance.now() - base.at) / 1000;
         setPosition(base.position + drift);
+        lastPaint = now;
       }
-      raf = requestAnimationFrame(tick);
+      if (clock.current.playing) raf = requestAnimationFrame(tick);
+      else raf = 0;
     };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, []);
+    const onVisibility = () => {
+      if (document.hidden) {
+        cancelAnimationFrame(raf);
+        raf = 0;
+      } else if (clock.current.playing && !raf) {
+        raf = requestAnimationFrame(tick);
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    if (playing && !document.hidden) raf = requestAnimationFrame(tick);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibility);
+      cancelAnimationFrame(raf);
+    };
+  }, [playing]);
 
   /* 把文字的矩形与控制条的矩形报给主进程：锁定穿透时只有控制条能接管鼠标。 */
   useEffect(() => {

@@ -1,19 +1,34 @@
-import { bilibiliSearch, bilibiliStreamUrl } from "../bilibili/client";
-import type { BilibiliQuality, BilibiliVideo } from "../bilibili/types";
+import {
+  bilibiliFavoriteTracks,
+  bilibiliFavorites,
+  bilibiliLogout,
+  bilibiliNav,
+  bilibiliQrPoll,
+  bilibiliQrStart,
+  bilibiliRanking,
+  bilibiliSearch,
+  bilibiliStreamUrl,
+} from "../bilibili/client";
+import type { BilibiliFavoriteItem, BilibiliQuality, BilibiliVideo } from "../bilibili/types";
 import { cacheKey, cachedUrl, warmCache } from "../cache/warm";
 import { loadSettings } from "../settings";
 import { qualityForFrom } from "../quality";
-import { trackId, type Provider, type Stream, type Track } from "./types";
+import { trackId, type AccountInfo, type Playlist, type Provider, type QrPoll, type QrSession, type Stream, type Toplist, type Track } from "./types";
 
 /**
  * B 站。
  *
- * 只声明 `search` 与 `stream`：B 站没有歌单/专辑/艺人/榜单这些概念，能做的就是
- * 搜视频、取它的音频轨。缺省方法由 registry 统一回 `unsupported`，按钮因此可以
- * 直接不画，而不是点下去报错。
+ * 它不是音乐平台：视频就是「歌」，一个视频 = 一行，UP 主当艺人，没有专辑。
  *
- * 一条结果是一个视频：`artists` 取 UP 主，`album` 留空（视频没有专辑），
- * 时长与封面来自搜索结果，播放时再读一次 `view` 拿 cid。
+ * 能力按「接口真的能做」开：
+ * - search / stream：游客就能用，取流走 DASH 的音频轨；
+ * - login：官方 web 扫码接口，登录后 `playurl` 会带上 `SESSDATA`，同一首
+ *   MV 游客只有 128k，大会员才给 320k/无损；
+ * - myPlaylists / playlist / playlistTracks：用户自己的收藏夹（含默认收藏夹）
+ *   当歌单用，视频条目按 aid 取流；
+ * - toplists / toplistTracks：音乐区与全站的每日排行。
+ *
+ * 缺省方法由 registry 统一回 `unsupported`，按钮因此可以直接不画。
  */
 
 function bilibiliQuality(): BilibiliQuality {
@@ -21,27 +36,71 @@ function bilibiliQuality(): BilibiliQuality {
   return qualityForFrom(loadSettings(), "bilibili") as BilibiliQuality;
 }
 
-function toTrack(video: BilibiliVideo): Track {
+/** 视频 → 共享形状；搜索结果和收藏夹/排行榜都从这里过一道。 */
+function videoTrack(
+  aid: number,
+  title: string,
+  upper: string,
+  cover: string | null,
+  duration: number,
+): Track {
   return {
-    id: trackId("bilibili", String(video.aid)),
+    id: trackId("bilibili", String(aid)),
     provider: "bilibili",
-    nativeId: String(video.aid),
-    title: video.title,
-    artists: video.author ? [video.author] : [],
+    nativeId: String(aid),
+    title,
+    artists: upper ? [upper] : [],
     album: "",
     albumId: null,
-    duration: video.duration,
-    cover: video.cover,
+    duration,
+    cover,
     fee: 0,
     artistId: null,
   };
+}
+
+function toTrack(video: BilibiliVideo): Track {
+  return videoTrack(video.aid, video.title, video.author, video.cover, video.duration);
+}
+
+function toItemTrack(item: BilibiliFavoriteItem): Track {
+  return videoTrack(item.aid, item.title, item.upper, item.cover, item.duration);
+}
+
+function favoriteToPlaylist(
+  folder: { id: number; name: string; count: number; cover: string | null },
+  creator: string,
+): Playlist {
+  return {
+    id: trackId("bilibili", String(folder.id)),
+    provider: "bilibili",
+    nativeId: String(folder.id),
+    name: folder.name,
+    creator,
+    cover: folder.cover,
+    count: folder.count,
+    owned: true,
+  };
+}
+
+/** 收藏夹可能很长，一页 20 条，最多取 5 页（100 条）——再长就让上游慢慢翻。 */
+const FAVORITE_PAGES = 5;
+
+async function favoriteTracks(mediaId: number): Promise<Track[]> {
+  const out: Track[] = [];
+  for (let page = 1; page <= FAVORITE_PAGES; page++) {
+    const items = await bilibiliFavoriteTracks(mediaId, page);
+    out.push(...items.map(toItemTrack));
+    if (items.length < 20) break;
+  }
+  return out;
 }
 
 export const bilibiliProvider: Provider = {
   id: "bilibili",
   label: "B 站",
   accent: "#fb7299",
-  capabilities: ["search", "stream"],
+  capabilities: ["search", "stream", "login", "myPlaylists", "playlist", "playlistTracks", "toplists", "toplistTracks"],
 
   async search(query, limit = 30, type) {
     /* 视频没有专辑与艺人结果；要这两类就回空，让上层画「暂无」。 */
@@ -68,5 +127,90 @@ export const bilibiliProvider: Provider = {
       trial: result.stream.trial,
       expiresAt: null,
     };
+  },
+
+  async account(): Promise<AccountInfo> {
+    const me = await bilibiliNav();
+    return {
+      provider: "bilibili",
+      loggedIn: me.loggedIn,
+      nickname: me.nickname || null,
+      avatar: me.avatar,
+      vip: me.vip,
+      vipTier: me.vipTier,
+      level: me.level,
+    };
+  },
+
+  async qrStart(): Promise<QrSession> {
+    const code = await bilibiliQrStart();
+    return { key: code.key, image: code.image, url: code.url };
+  },
+
+  async qrPoll(key: string): Promise<QrPoll> {
+    const result = await bilibiliQrPoll(key);
+    /* cookie 留在主进程的会话里，不往渲染层送。 */
+    return result.status === "confirmed" ? { status: "confirmed" } : result;
+  },
+
+  async logout(): Promise<boolean> {
+    return bilibiliLogout();
+  },
+
+  async myPlaylists(): Promise<Playlist[]> {
+    const me = await bilibiliNav();
+    if (!me.loggedIn) return [];
+    const folders = await bilibiliFavorites();
+    return folders.map((folder) => favoriteToPlaylist(folder, me.nickname));
+  },
+
+  async playlist(nativeId: string): Promise<{ playlist: Playlist; tracks: Track[] }> {
+    const id = Number(nativeId);
+    const me = await bilibiliNav();
+    const folders = me.loggedIn ? await bilibiliFavorites() : [];
+    const found = folders.find((folder) => folder.id === id);
+    const tracks = await favoriteTracks(id);
+    return {
+      playlist: favoriteToPlaylist(
+        {
+          id,
+          name: found?.name ?? "收藏夹",
+          count: found?.count ?? tracks.length,
+          cover: found?.cover ?? tracks[0]?.cover ?? null,
+        },
+        me.nickname,
+      ),
+      tracks,
+    };
+  },
+
+  async playlistTracks(nativeId: string): Promise<Track[]> {
+    return favoriteTracks(Number(nativeId));
+  },
+
+  async toplists(): Promise<Toplist[]> {
+    return [
+      {
+        id: trackId("bilibili", "3"),
+        provider: "bilibili",
+        nativeId: "3",
+        name: "音乐区排行",
+        cover: null,
+        updateFrequency: "每日更新",
+      },
+      {
+        id: trackId("bilibili", "0"),
+        provider: "bilibili",
+        nativeId: "0",
+        name: "全站排行",
+        cover: null,
+        updateFrequency: "每日更新",
+      },
+    ];
+  },
+
+  async toplistTracks(nativeId: string): Promise<Track[]> {
+    const items = await bilibiliRanking(Number(nativeId));
+    return items.map(toItemTrack);
   },
 };

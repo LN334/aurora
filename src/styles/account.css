@@ -162,6 +162,16 @@
   background: #fff;
 }
 
+/* 码不放大：源图多大就画多大，超过上限才等比缩。pixelated 的非整数放大
+   会让模块宽窄不一，手机扫不出。 */
+.acct-qr-body img {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: 172px;
+  max-height: 172px;
+}
+
 .acct-qr-body.is-dim img {
   opacity: 0.14;
   filter: blur(1px);
@@ -182,5 +192,11 @@
   margin-top: 12px;
   text-align: center;
   font-size: 12px;
+  line-height: 1.5;
   color: var(--text-2);
+}
+
+/* 码死了（过期/失败）时把话说清楚，别再让用户对着灰码扫。 */
+.acct-qr-tip.is-warn {
+  color: #ff9a9a;
 }

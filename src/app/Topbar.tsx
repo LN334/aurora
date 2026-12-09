@@ -9,8 +9,16 @@ import { useView } from "./view";
 import { usePlayer } from "../features/player/store";
 import { fmtDuration } from "../features/library/model";
 import { ProviderLogos } from "../ui/ProviderLogo";
+import { useChrome } from "./chrome";
+import { useSettings } from "../features/settings/store";
 
 const win = window.aurora?.window;
+
+/** 鼠标进到窗口顶部这么高就把顶栏请下来。比顶栏本身高，才好碰到。 */
+const REVEAL_HEIGHT = 56;
+
+/** 鼠标离开顶栏后多久收回。留点余量，免得从按钮挪到搜索框的半路被抽走。 */
+const HIDE_DELAY = 420;
 
 export function Topbar() {
   const [input, setInput] = useState("");
@@ -36,6 +44,58 @@ export function Topbar() {
   const forward = useView((s) => s.forward);
   const canBack = useView((s) => s.past.length > 0);
   const canForward = useView((s) => s.future.length > 0);
+  const topbarRevealed = useChrome((s) => s.topbarRevealed);
+  const reveal = useChrome((s) => s.reveal);
+  const hide = useChrome((s) => s.hide);
+  const searchSeq = useChrome((s) => s.searchSeq);
+  const alwaysShow = useSettings((s) => s.value.alwaysShowTopbar);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  /*
+   * 平时整条藏在屏幕上方，鼠标碰到窗口顶部才滑下来。
+   * 判据取指针的 clientY，不靠顶栏自己的 :hover——收起后它已经移出视口，等不到人。
+   */
+  useEffect(() => {
+    if (alwaysShow) {
+      reveal();
+      return;
+    }
+    let timer: number | undefined;
+    const cancel = () => {
+      window.clearTimeout(timer);
+      timer = undefined;
+    };
+    const onMove = (e: PointerEvent) => {
+      if (e.clientY <= REVEAL_HEIGHT) {
+        cancel();
+        reveal();
+        return;
+      }
+      if (!topbarRevealed || timer !== undefined) return;
+      /* 搜索面板开着、或焦点还在顶栏里，就别收：刚点进来就被抽走最难受。 */
+      if (open) return;
+      const active = document.activeElement as HTMLElement | null;
+      if (active && active.closest(".topbar")) return;
+      timer = window.setTimeout(() => {
+        timer = undefined;
+        hide();
+      }, HIDE_DELAY);
+    };
+    window.addEventListener("pointermove", onMove, { passive: true });
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("pointermove", onMove);
+    };
+  }, [alwaysShow, topbarRevealed, open, reveal, hide]);
+
+  /* 侧栏点了「搜索」：顶栏先滑下来，等过渡走完再把光标放进去。 */
+  const searchSeqSeen = useRef(0);
+  useEffect(() => {
+    if (searchSeq === searchSeqSeen.current) return;
+    searchSeqSeen.current = searchSeq;
+    const t = window.setTimeout(() => inputRef.current?.focus(), 220);
+    return () => window.clearTimeout(t);
+  }, [searchSeq]);
 
   // 输入防抖，别每个按键都打一次上游
   useEffect(() => {
@@ -128,6 +188,7 @@ export function Topbar() {
         <label className="search">
           <Icon name="search" size={15} />
           <input
+            ref={inputRef}
             placeholder="搜索歌曲、歌手、专辑"
             value={input}
             onChange={(e) => setInput(e.target.value)}

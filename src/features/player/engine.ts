@@ -25,17 +25,28 @@ let loadingFor: string | null = null;
 let progressRaf = 0;
 function startProgressLoop() {
   if (progressRaf) return;
-  const step = () => {
+  if (document.hidden) return;
+  let lastPaint = 0;
+  const step = (now: number) => {
+    progressRaf = 0;
     const a = el;
-    if (a && a.duration && !a.paused && Number.isFinite(a.duration)) {
+    if (!a || a.paused || document.hidden || !a.duration || !Number.isFinite(a.duration)) return;
+    if (now - lastPaint >= 32) {
       const p = a.currentTime / a.duration;
       if (Math.abs(p - usePlayer.getState().progress) > 0.001) {
         usePlayer.getState().setProgress(p);
       }
+      lastPaint = now;
     }
     progressRaf = requestAnimationFrame(step);
   };
   progressRaf = requestAnimationFrame(step);
+}
+
+function stopProgressLoop() {
+  if (!progressRaf) return;
+  cancelAnimationFrame(progressRaf);
+  progressRaf = 0;
 }
 
 function audio(): HTMLAudioElement {
@@ -63,6 +74,12 @@ function audio(): HTMLAudioElement {
       return;
     }
     st.onEnded();
+  });
+  a.addEventListener("play", startProgressLoop);
+  a.addEventListener("pause", stopProgressLoop);
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) stopProgressLoop();
+    else if (!a.paused) startProgressLoop();
   });
   a.addEventListener("error", () => {
     usePlayer.getState().pause();

@@ -42,6 +42,8 @@ function Appearance() {
   const reduceMotion = useSettings((s) => s.value.reduceMotion);
   const patch = useSettings((s) => s.patch);
   const motion = !reduceMotion;
+  const alwaysShowTopbar = useSettings((s) => s.value.alwaysShowTopbar);
+  const autoHidePlaybar = useSettings((s) => s.value.autoHidePlaybar);
 
   return (
     <>
@@ -143,6 +145,30 @@ function Appearance() {
           </button>
         </div>
         <div className="panel-desc">关闭后取消动效。</div>
+
+        <div className="switch-row">
+          <span className="switch-label">顶栏常显</span>
+          <button
+            className={"switch" + (alwaysShowTopbar ? " on" : "")}
+            onClick={() => void patch({ alwaysShowTopbar: !alwaysShowTopbar })}
+            aria-label="顶栏常显"
+          >
+            <span className="switch-knob" />
+          </button>
+        </div>
+        <div className="panel-desc">关闭后顶栏收在窗口上方，鼠标碰到屏幕顶部才滑下来。</div>
+
+        <div className="switch-row">
+          <span className="switch-label">空态收起播放条</span>
+          <button
+            className={"switch" + (autoHidePlaybar ? " on" : "")}
+            onClick={() => void patch({ autoHidePlaybar: !autoHidePlaybar })}
+            aria-label="空态收起播放条"
+          >
+            <span className="switch-knob" />
+          </button>
+        </div>
+        <div className="panel-desc">一首都没在放时，播放条先落成一条瘦条，鼠标离开底部一会儿就只剩一条细线。</div>
       </section>
 
       <LyricSettings />
@@ -386,13 +412,10 @@ function Sources() {
         <div className="src-list">
           {value.providerOrder.map((id, i) => {
             const acct = id === "local" ? undefined : accounts[id];
-            /* B 站只有搜索与播放，没有账号体系，说「读取中…」会一直读不完。 */
             const state =
               id === "local"
                 ? "本地文件"
-                : id === "bilibili"
-                  ? "免登录"
-                  : acct === undefined
+                : acct === undefined
                   ? "读取中…"
                   : acct === null
                     ? "未接入"
@@ -436,6 +459,16 @@ function Sources() {
   );
 }
 
+/** 发行说明是 Markdown，这条信息栏只做最轻的清洗：去标题井号、列表转点、链接留字。 */
+function cleanNotes(raw: string): string {
+  return raw
+    .replace(/^#{1,6}\s*/gm, "")
+    .replace(/^\s*[-*]\s+/gm, "· ")
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+    .replace(/\*\*/g, "")
+    .trim();
+}
+
 function About() {
   const v = window.aurora?.versions;
   const platform = window.aurora?.platform;
@@ -461,11 +494,11 @@ function About() {
       case "latest":
         return "已是最新版本";
       case "available":
-        return "发现新版本 " + upd.version;
+        return "发现新版本 " + upd.version + (upd.size ? " · " + formatMb(upd.size) : "");
       case "downloading":
-        return "正在下载 " + Math.round(upd.percent) + "%";
+        return "正在下载 " + Math.round(upd.percent) + "%" + (upd.bps > 0 ? " · " + formatMb(upd.bps) + "/s" : "");
       case "ready":
-        return upd.version + " 已下载完成";
+        return upd.version + " 已就绪，重启后安装";
       case "error":
         return upd.message;
       default:
@@ -483,7 +516,9 @@ function About() {
       ? "下载更新"
       : upd.status === "ready"
         ? "重启并安装"
-        : "检查更新";
+        : upd.status === "error"
+          ? "重试"
+          : "检查更新";
 
   return (
     <>
@@ -518,9 +553,17 @@ function About() {
           </button>
         </div>
         {upd.status === "downloading" && (
-          <div className="upd-bar">
-            <span className="upd-fill" style={{ width: upd.percent + "%" }} />
-          </div>
+          <>
+            <div className="upd-bar">
+              <span className="upd-fill" style={{ width: upd.percent + "%" }} />
+            </div>
+            <div className="upd-meta">
+              {formatMb(upd.transferred)} / {formatMb(upd.total)}
+            </div>
+          </>
+        )}
+        {upd.status === "available" && upd.notes && (
+          <div className="upd-notes">{cleanNotes(upd.notes)}</div>
         )}
       </section>
 
@@ -590,6 +633,9 @@ const HOTKEYS: { name: string; keys: string[] }[] = [
   { name: "选中搜索结果并播放", keys: ["回车"] },
   { name: "在搜索结果之间移动", keys: ["↑", "↓"] },
   { name: "收起搜索", keys: ["Esc"] },
+  { name: "唤出搜索", keys: ["Ctrl", "K"] },
+  { name: "后退", keys: ["Alt", "←"] },
+  { name: "前进", keys: ["Alt", "→"] },
 ];
 
 function Hotkeys() {
@@ -611,7 +657,7 @@ function Hotkeys() {
             </div>
           ))}
         </div>
-        <div className="panel-desc">输入框聚焦时不触发。搜索面板打开时 ↑ ↓ 用于移动选择。</div>
+        <div className="panel-desc">空格与方向键在输入框聚焦时让位；Ctrl+K 与 Alt+←/→ 随时可用。搜索面板打开时 ↑ ↓ 用于移动选择。</div>
       </section>
     </>
   );

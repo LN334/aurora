@@ -1,5 +1,15 @@
 import { createHash } from "node:crypto";
-import type { BilibiliQuality, BilibiliStreamResult, BilibiliVideo } from "./types";
+import { qrPngDataUrl } from "./qr";
+import { clearSession, readSession, writeSession } from "./session";
+import type {
+  BilibiliAccount,
+  BilibiliFavorite,
+  BilibiliFavoriteItem,
+  BilibiliQuality,
+  BilibiliQrPoll,
+  BilibiliStreamResult,
+  BilibiliVideo,
+} from "./types";
 
 /**
  * B 站：搜视频，取它 DASH 里的音频轨。
@@ -62,6 +72,47 @@ function asNumber(value: unknown): number {
  */
 let cookieHeader = "";
 
+/**
+ * 当前档案与它的登录 cookie。
+ *
+ * 游客指纹一个进程一份就够，登录态则是一个档案一份：切档案要换身份，收藏夹
+ * 和取流档位都跟着变，所以 `setActiveProfile` 会把缓存的会话丢掉。
+ */
+let activeProfileId = "default";
+let sessionCookie: string | null = null;
+
+export function setActiveProfile(profileId: string): string {
+  const next = String(profileId ?? "").trim() || "default";
+  if (next !== activeProfileId) {
+    activeProfileId = next;
+    sessionCookie = null;
+  }
+  return activeProfileId;
+}
+
+export function activeProfile(): string {
+  return activeProfileId;
+}
+
+/** 懒读：早于 app ready 调 safeStorage 会抛，读失败也只是「未登录」。 */
+function loginCookie(): string {
+  if (sessionCookie === null) sessionCookie = readSession(activeProfileId);
+  return sessionCookie;
+}
+
+/** 请求带的 cookie：游客指纹 + 登录态，同名以后者为准。 */
+function requestCookie(): string {
+  const pairs = new Map<string, string>();
+  for (const part of [cookieHeader, loginCookie()]) {
+    for (const pair of part.split(";")) {
+      const trimmed = pair.trim();
+      const index = trimmed.indexOf("=");
+      if (index > 0) pairs.set(trimmed.slice(0, index), trimmed);
+    }
+  }
+  return Array.from(pairs.values()).join("; ");
+}
+
 async function ensureFingerprint(): Promise<void> {
   if (cookieHeader) return;
   try {
@@ -90,11 +141,22 @@ async function ensureFingerprint(): Promise<void> {
   }
 }
 
-async function getJson(url: string): Promise<Record<string, unknown>> {
+async function getJsonDetailed(
+  url: string,
+  timeout = 15000,
+): Promise<{ body: Record<string, unknown>; cookies: string[] }> {
   const headers: Record<string, string> = { "user-agent": USER_AGENT, referer: BILIBILI_REFERER };
-  if (cookieHeader) headers.cookie = cookieHeader;
-  const response = await fetch(url, { headers, signal: AbortSignal.timeout(15000) });
-  return asRecord(await response.json());
+  const cookie = requestCookie();
+  if (cookie) headers.cookie = cookie;
+  const response = await fetch(url, { headers, signal: AbortSignal.timeout(timeout) });
+  const body = asRecord(await response.json());
+  const cookies =
+    typeof response.headers.getSetCookie === "function" ? response.headers.getSetCookie() : [];
+  return { body, cookies };
+}
+
+async function getJson(url: string): Promise<Record<string, unknown>> {
+  return (await getJsonDetailed(url)).body;
 }
 
 /** 百分比编码要按 B 站那版：encodeURIComponent 之外再转 `!'()*`。 */
@@ -276,3 +338,213 @@ export async function bilibiliStreamUrl(
     },
   };
 }
+
+/* ------------------------------------------------------------------------- *
+ * 登录：扫码、账号资料、收藏夹、排行榜
+ *
+ * B 站扫码是官方 web 接口：generate 给一串 `account.bilibili.com/.../scan-web`
+ * 链接（只有链接，没有图），poll 用 `qrcode_key` 换登录态。登录 cookie 落盘后
+ * 取流也带上它：同一首 MV，游客只有 128k，大会员能拿到 320k/无损（30250/30251）。
+ * ------------------------------------------------------------------------- */
+
+const LOGIN_COOKIE_NAMES = ["SESSDATA", "bili_jct", "DedeUserID", "DedeUserID__ckMd5", "sid"];
+
+/**
+ * poll 成功时 cookie 可能只在 Set-Cookie 里，也可能只在 `data.url` 的查询串里
+ * （两种都实测出现过），所以两头都捞，按名字去重。
+ */
+function sessionFromPoll(body: Record<string, unknown>, setCookies: string[]): string {
+  const pairs = new Map<string, string>();
+  const put = (pair: string): void => {
+    const trimmed = pair.trim();
+    const index = trimmed.indexOf("=");
+    if (index <= 0) return;
+    const name = trimmed.slice(0, index);
+    if (LOGIN_COOKIE_NAMES.includes(name)) pairs.set(name, trimmed);
+  };
+  for (const line of setCookies) put(line.split(";")[0] ?? "");
+  const url = asString(asRecord(body.data).url);
+  if (url) {
+    try {
+      const parsed = new URL(url);
+      for (const name of LOGIN_COOKIE_NAMES) {
+        const value = parsed.searchParams.get(name);
+        if (value) put(name + "=" + value);
+      }
+    } catch {
+      /* 不是合法绝对地址就只靠 Set-Cookie。 */
+    }
+  }
+  return Array.from(pairs.values()).join("; ");
+}
+
+export async function bilibiliQrStart(): Promise<{ key: string; image: string; url: string }> {
+  const { body } = await getJsonDetailed(
+    "https://passport.bilibili.com/x/passport-login/web/qrcode/generate",
+  );
+  if (asNumber(body.code) !== 0) {
+    throw new Error(asString(body.message) || "B 站没有给二维码");
+  }
+  const data = asRecord(body.data);
+  const key = asString(data.qrcode_key);
+  const url = asString(data.url);
+  if (!key || !url) throw new Error("B 站返回的二维码不完整");
+  /* 码自己画：B 站只给链接。留 4 模块静区、每模块 4px，界面再缩。 */
+  return { key, url, image: qrPngDataUrl(url, 4, 4) };
+}
+
+export async function bilibiliQrPoll(key: string): Promise<BilibiliQrPoll> {
+  const { body, cookies } = await getJsonDetailed(
+    "https://passport.bilibili.com/x/passport-login/web/qrcode/poll?qrcode_key=" +
+      encodeURIComponent(key),
+  );
+  const status = asNumber(asRecord(body.data).code);
+  if (status === 86038) return { status: "expired", message: "二维码已过期" };
+  if (status === 86101) return { status: "waiting" };
+  if (status === 86090) return { status: "scanned" };
+  if (status !== 0) {
+    return {
+      status: "failed",
+      message: asString(asRecord(body.data).message) || "B 站拒绝了这次登录",
+    };
+  }
+  const cookie = sessionFromPoll(body, cookies);
+  if (!cookie) return { status: "failed", message: "登录成功但没拿到会话 cookie" };
+  sessionCookie = cookie;
+  navCache = null;
+  writeSession(activeProfileId, cookie);
+  return { status: "confirmed", cookie };
+}
+
+let navCache: { account: BilibiliAccount; at: number } | null = null;
+
+const SIGNED_OUT: BilibiliAccount = {
+  loggedIn: false,
+  mid: 0,
+  nickname: "",
+  avatar: null,
+  vip: false,
+  vipTier: 0,
+  level: 0,
+};
+
+async function readNav(): Promise<BilibiliAccount> {
+  /* 没有本地 cookie 就不必打 nav：答案必然是「未登录」。 */
+  if (!loginCookie()) return { ...SIGNED_OUT };
+  const body = await getJson("https://api.bilibili.com/x/web-interface/nav");
+  const data = asRecord(body.data);
+  if (!data.isLogin) {
+    /* cookie 已失效：清掉，免得每次开页都发一个注定失败的请求。 */
+    sessionCookie = "";
+    clearSession(activeProfileId);
+    return { ...SIGNED_OUT };
+  }
+  const level = asRecord(data.level_info);
+  const vipStatus = asNumber(data.vipStatus) || asNumber(asRecord(data.vip).status);
+  return {
+    loggedIn: true,
+    mid: asNumber(data.mid),
+    nickname: asString(data.uname),
+    avatar: coverUrl(asString(data.face)),
+    vip: vipStatus === 1,
+    vipTier: vipStatus === 1 ? 1 : 0,
+    level: asNumber(level.current_level),
+  };
+}
+
+/** 账号资料，30 秒内复用：开一次「我的」页面会连着问两三次。 */
+export async function bilibiliNav(): Promise<BilibiliAccount> {
+  if (navCache && Date.now() - navCache.at < 30_000) return navCache.account;
+  const account = await readNav();
+  navCache = { account, at: Date.now() };
+  return account;
+}
+
+export async function bilibiliLogout(): Promise<boolean> {
+  sessionCookie = "";
+  navCache = null;
+  clearSession(activeProfileId);
+  return true;
+}
+
+/** 收藏夹列表（自己建的，含「默认收藏夹」）。未登录回空。 */
+export async function bilibiliFavorites(): Promise<BilibiliFavorite[]> {
+  const account = await bilibiliNav();
+  if (!account.loggedIn || !account.mid) return [];
+  const body = await getJson(
+    "https://api.bilibili.com/x/v3/fav/folder/created/list-all?up_mid=" +
+      account.mid +
+      "&jsonp=jsonp",
+  );
+  if (asNumber(body.code) !== 0) {
+    console.error("[bilibili] favorites refused", asNumber(body.code), asString(body.message));
+    return [];
+  }
+  const out: BilibiliFavorite[] = [];
+  for (const row of asArray(asRecord(body.data).list)) {
+    const item = asRecord(row);
+    const id = asNumber(item.id);
+    if (!id) continue;
+    out.push({
+      id,
+      name: asString(item.title) || asString(item.name) || "收藏夹 " + id,
+      count: asNumber(item.media_count),
+      cover: coverUrl(asString(item.cover)),
+    });
+  }
+  return out;
+}
+
+/** 把收藏夹里的一条（或排行榜的一条）洗成统一形状：只留视频、只要 aid/bvid。 */
+function toItem(row: unknown): BilibiliFavoriteItem | null {
+  const item = asRecord(row);
+  /* 收藏夹里混着专栏/音频/合集，type 2 才是视频。 */
+  if (item.type !== undefined && asNumber(item.type) !== 2) return null;
+  const aid = asNumber(item.aid) || asNumber(item.id);
+  const bvid = asString(item.bvid);
+  if (!aid || !bvid) return null;
+  return {
+    aid,
+    bvid,
+    title: plainTitle(asString(item.title)),
+    upper: asString(asRecord(item.owner).name) || asString(asRecord(item.upper).name),
+    cover: coverUrl(asString(item.pic) || asString(item.cover)),
+    duration: Math.round(asNumber(item.duration)),
+  };
+}
+
+/** 收藏夹内容，一页 20 条。 */
+export async function bilibiliFavoriteTracks(
+  mediaId: number,
+  page = 1,
+): Promise<BilibiliFavoriteItem[]> {
+  const body = await getJson(
+    "https://api.bilibili.com/x/v3/fav/resource/list?media_id=" +
+      mediaId +
+      "&pn=" +
+      page +
+      "&ps=20&platform=web",
+  );
+  if (asNumber(body.code) !== 0) return [];
+  const out: BilibiliFavoriteItem[] = [];
+  for (const row of asArray(asRecord(body.data).medias)) {
+    const item = toItem(row);
+    if (item) out.push(item);
+  }
+  return out;
+}
+
+/** 分区排行榜。rid 3 是音乐区，0 是全站。 */
+export async function bilibiliRanking(rid: number): Promise<BilibiliFavoriteItem[]> {
+  const body = await getJson(
+    "https://api.bilibili.com/x/web-interface/ranking/v2?rid=" + rid + "&type=all",
+  );
+  if (asNumber(body.code) !== 0) return [];
+  const out: BilibiliFavoriteItem[] = [];
+  for (const row of asArray(asRecord(body.data).list)) {
+    const item = toItem(row);
+    if (item) out.push(item);
+  }
+  return out;
+}
+

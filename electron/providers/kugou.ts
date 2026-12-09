@@ -18,6 +18,7 @@ import {
   kugouQrCreate,
   kugouRankTracks,
   kugouSearch,
+  kugouServerDetail,
   kugouToplists,
   kugouStreamUrl,
 } from "../kugou/client";
@@ -270,6 +271,10 @@ export const kugouProvider: Provider = {
 
   async qrStart() {
     const session = await kugouQrCreate();
+    /* 本地服务没起来时上游连空码都拿不到；这时候摊牌比画一张破图强。 */
+    if (!session.imageDataUrl) {
+      throw new Error(kugouServerDetail() || "酷狗二维码获取失败，请稍后再试");
+    }
     return { key: session.key, image: session.imageDataUrl, url: "" };
   },
 

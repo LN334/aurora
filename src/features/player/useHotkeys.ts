@@ -1,6 +1,8 @@
 import { useEffect } from "react";
 import { usePlayer } from "./store";
 import { useSettings } from "../settings/store";
+import { useChrome } from "../../app/chrome";
+import { useView } from "../../app/view";
 
 /** 焦点在输入框里时，所有快捷键都让位（不然空格打不出来）。 */
 function typing(target: EventTarget | null): boolean {
@@ -25,6 +27,22 @@ const clamp = (n: number) => Math.min(1, Math.max(0, n));
 export function useHotkeys(): void {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      /*
+       * 带修饰键的两组先处理：Ctrl+K 和 Alt+←/→ 是外壳级的动作，
+       * 焦点在输入框里也该能用（顶栏收起后，搜索只能靠它唤出来）。
+       */
+      if (e.ctrlKey && !e.altKey && !e.shiftKey && !e.metaKey && e.code === "KeyK") {
+        e.preventDefault();
+        useChrome.getState().requestSearchFocus();
+        return;
+      }
+      if (e.altKey && !e.ctrlKey && !e.metaKey && (e.code === "ArrowLeft" || e.code === "ArrowRight")) {
+        e.preventDefault();
+        const view = useView.getState();
+        if (e.code === "ArrowLeft") view.back();
+        else view.forward();
+        return;
+      }
       if (typing(e.target) || inSearch(e.target) || e.metaKey || e.ctrlKey || e.altKey) return;
       const p = usePlayer.getState();
       const settings = useSettings.getState();

@@ -54,6 +54,10 @@ export interface AppSettings {
   lyricOffsetSec: number;
   /** 新开始播放时的倍速；播放条上临时改的不存。 */
   defaultRate: number;
+  /** 顶栏是否常显。默认收起，鼠标碰窗口顶部才滑下来。 */
+  alwaysShowTopbar: boolean;
+  /** 一首歌都没在放时把播放条收起来，只剩底部一条细线。 */
+  autoHidePlaybar: boolean;
 }
 
 /** 认识的平台 id，渲染层送来的其余值一律丢掉。 */
@@ -81,6 +85,8 @@ const DEFAULTS: AppSettings = {
   lyricTranslation: true,
   lyricOffsetSec: 0,
   defaultRate: 1,
+  alwaysShowTopbar: false,
+  autoHidePlaybar: true,
 };
 
 /** 桌面歌词字号档，与 src/views/LyricWin.tsx 的 SIZES 一致。 */
@@ -151,6 +157,8 @@ function sanitize(patch: Partial<AppSettings>, base: AppSettings): AppSettings {
   if (typeof patch.defaultRate === "number" && RATES.includes(patch.defaultRate)) {
     next.defaultRate = patch.defaultRate;
   }
+  if (typeof patch.alwaysShowTopbar === "boolean") next.alwaysShowTopbar = patch.alwaysShowTopbar;
+  if (typeof patch.autoHidePlaybar === "boolean") next.autoHidePlaybar = patch.autoHidePlaybar;
   if (Array.isArray(patch.providerOrder)) {
     const list = patch.providerOrder.filter((v): v is string => typeof v === "string");
     if (list.length > 0) next.providerOrder = list;

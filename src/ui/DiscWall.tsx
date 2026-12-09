@@ -98,6 +98,10 @@ export function DiscWall({
     let alive = true;
     const tick = (now: number): void => {
       if (!alive) return;
+      if (document.hidden) {
+        rafRef.current = 0;
+        return;
+      }
       const previous = clockRef.current || now;
       clockRef.current = now;
       const dt = Math.min(0.05, Math.max(0.004, (now - previous) / 1000));
@@ -177,9 +181,19 @@ export function DiscWall({
       }
       rafRef.current = requestAnimationFrame(tick);
     };
+    const onVisibility = () => {
+      if (document.hidden) {
+        cancelAnimationFrame(rafRef.current);
+        rafRef.current = 0;
+      } else if (!rafRef.current) {
+        rafRef.current = requestAnimationFrame(tick);
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibility);
     rafRef.current = requestAnimationFrame(tick);
     return () => {
       alive = false;
+      document.removeEventListener("visibilitychange", onVisibility);
       cancelAnimationFrame(rafRef.current);
     };
   }, []);

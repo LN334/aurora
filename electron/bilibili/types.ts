@@ -28,3 +28,42 @@ export type BilibiliStreamResult =
       stream: { url: string; br: number; level: BilibiliQuality; duration: number; trial: boolean };
     }
   | { ok: false; reason: string; message?: string };
+
+/** B 站的账号资料（`/x/web-interface/nav` 能答的那些）。 */
+export interface BilibiliAccount {
+  loggedIn: boolean;
+  /** 数字 uid，收藏夹按它查。 */
+  mid: number;
+  nickname: string;
+  avatar: string | null;
+  /** 大会员是否有效。 */
+  vip: boolean;
+  /** 0 不是，1 是（B 站只有一档，界面不必画"高级"）。 */
+  vipTier: number;
+  level: number;
+}
+
+/** 一个收藏夹，当「歌单」用。 */
+export interface BilibiliFavorite {
+  id: number;
+  name: string;
+  count: number;
+  cover: string | null;
+}
+
+/** 收藏夹里的一条：视频条目，取流还是按 aid。 */
+export interface BilibiliFavoriteItem {
+  aid: number;
+  bvid: string;
+  title: string;
+  upper: string;
+  cover: string | null;
+  /** 秒。 */
+  duration: number;
+}
+
+/** 扫码轮询：成功时把 cookie 一起带出来。 */
+export type BilibiliQrPoll =
+  | { status: "waiting" | "scanned" | "expired" | "failed"; message?: string }
+  | { status: "confirmed"; cookie: string };
+

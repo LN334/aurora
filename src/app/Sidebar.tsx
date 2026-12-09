@@ -4,6 +4,7 @@ import { usePlatformLikes } from "../features/library/likes";
 import { usePlayer } from "../features/player/store";
 import { useCatalog } from "../features/catalog/store";
 import { useLocal } from "../features/local/store";
+import { useChrome } from "./chrome";
 
 type Item = { icon: IconName; label: string; view: View; count?: number };
 
@@ -37,6 +38,8 @@ export function Sidebar() {
   const recent = usePlayer((s) => s.recent);
   const catalog = useCatalog();
   const localTracksCount = useLocal((s) => s.tracks.length);
+  /* 顶栏收起来以后，搜索得有个看得见的入口：点了滑下顶栏并把光标放进去。 */
+  const requestSearchFocus = useChrome((s) => s.requestSearchFocus);
 
   /* 计数尽量真：有了就显示，没有就不显示，不拿假数字撑场面 */
   const count = (n: number) => (n > 0 ? n : undefined);
@@ -93,6 +96,16 @@ export function Sidebar() {
 
   return (
     <nav className="sidebar">
+      <div className="side-group side-search-group">
+        <button className="side-item side-search" onClick={requestSearchFocus}>
+          <span className="side-ico">
+            <Icon name="search" size={17} />
+          </span>
+          搜索
+          <span className="side-kbd">Ctrl K</span>
+        </button>
+      </div>
+
       <div className="side-group">
         {top.map(row)}
 

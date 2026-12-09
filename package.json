@@ -1,7 +1,7 @@
 {
   "name": "aurora-player",
   "private": true,
-  "version": "0.13.0",
+  "version": "0.14.0",
   "description": "四家平台的音乐客户端：同曲合并、按音源优先级播放",
   "author": "Aurora contributors",
   "license": "MIT",
@@ -36,7 +36,6 @@
   "dependencies": {
     "@neteasecloudmusicapienhanced/api": "^4.41.1",
     "@yakult-green-tea/qq-music-api": "^3.3.7",
-    "electron-updater": "^6.8.11",
     "music-metadata": "^11.16.1",
     "qishui-music-api": "^0.2.2",
     "webwallgl": "^3.1.1"

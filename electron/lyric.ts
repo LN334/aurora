@@ -17,7 +17,7 @@ import { loadSettings, saveSettings } from "./settings";
  */
 const WIDTH = 760;
 const HEIGHT = 152;
-const POLL_MS = 70;
+const POLL_MS = 100;
 
 export interface OverlayWord {
   t: number;

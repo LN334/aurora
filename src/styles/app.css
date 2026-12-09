@@ -79,6 +79,21 @@
   background: rgba(7, 7, 10, 0.58);
   backdrop-filter: blur(22px) saturate(1.6);
   border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease;
+}
+
+/* 顶栏默认收在窗口上方，只留 6px 玻璃边当热区；鼠标碰上来才滑下。 */
+.app[data-topbar="hidden"] .topbar {
+  transform: translateY(calc(-100% + 6px));
+  opacity: 0.6;
+}
+
+/* 没有悬停的环境（触屏、遥控器）就别藏了，否则点不到。 */
+@media (hover: none) {
+  .app[data-topbar="hidden"] .topbar {
+    transform: none;
+    opacity: 1;
+  }
 }
 
 .brand {
@@ -202,6 +217,17 @@
 
 .sidebar-foot { margin-top: auto; display: grid; gap: 1px; }
 
+/* 顶栏收起来以后，搜索得有个看得见的入口；快捷键提示只是顺带告诉人 Ctrl+K 能用 */
+.side-search .side-kbd {
+  margin-left: auto;
+  padding: 1px 5px;
+  font-size: 10.5px;
+  letter-spacing: 0.04em;
+  color: var(--text-3);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+}
+
 /* ── 主内容 ───────────────────────────── */
 .main {
   grid-column: 2;
@@ -274,20 +300,48 @@
   align-items: center;
   gap: 16px;
   padding: 0 18px;
+  height: var(--playbar-h);
   background: rgba(9, 9, 13, 0.9);
   backdrop-filter: blur(30px) saturate(1.4);
+  transition: height 240ms ease, transform 240ms ease;
 }
 
 /* 一首都没在放：留一行空态，不拿演示曲目占着播放条 */
+/* 空态靠左一行字，像一条状态条；居中放着，收起时会有字从细线里透出来。 */
 .playbar.is-idle {
   display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start;
+  padding-left: 26px;
 }
 .pb-empty {
   font-size: 12.5px;
   color: var(--text-3);
   letter-spacing: 0.02em;
+  transition: opacity 160ms ease;
+}
+
+/*
+ * 播放条三态：有歌 76、空态 28、睡着 6。
+ * --playbar-h 同时喂给 grid 的行高和几个贴着底部的浮层，改一处大家一起动。
+ */
+.app[data-playbar="ready"] { --playbar-h: 76px; }
+.app[data-playbar="idle"] { --playbar-h: 28px; }
+.app[data-playbar="asleep"] { --playbar-h: 6px; }
+
+/* 收起时内容不许露头；只在空态剪，有歌时 EQ/队列浮层还挂在里面。 */
+.app[data-playbar="idle"] .playbar,
+.app[data-playbar="asleep"] .playbar {
+  overflow: hidden;
+}
+
+.app[data-playbar="asleep"] .playbar {
+  border-top-color: rgba(255, 255, 255, 0.06);
+}
+
+/* 睡着时那行字也淡掉，不然 6px 的高度里会露出半截笔画。 */
+.app[data-playbar="asleep"] .pb-empty {
+  opacity: 0;
 }
 
 /* 进度条贴播放条顶沿、通栏到底，像一条发光的进度线 */
