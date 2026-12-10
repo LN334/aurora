@@ -7,6 +7,11 @@
  */
 .now-page {
   --np-w: min(1120px, 100% - 88px);
+  /*
+   * 封面也要跟着窗口高度缩。原来死钉 340，矮窗口下左栏（封面+标题+喜欢）
+   * 撑破 .np-body，喜欢键会压到进度条那行上去——1366×768 的笔记本最常见。
+   */
+  --np-cover: min(340px, max(180px, calc(100vh - 420px)));
   position: relative;
   flex: 1;
   height: 100%;
@@ -102,15 +107,24 @@
   margin: 0 auto;
   padding: 8px 0 10px;
   display: grid;
-  grid-template-columns: minmax(0, 340px) minmax(0, 1fr);
+  grid-template-columns: minmax(0, var(--np-cover)) minmax(0, 1fr);
   gap: 60px;
   align-items: center;
 }
 
-.np-cover .cover {
+/*
+ * 尺寸钉在 cover-wrap 上：Cover 组件把它写成了内联的 width/height = size，
+ * 只改里面那层 .cover 的话，外框仍是 340，窄窗口下会撑破列宽。
+ */
+.np-cover .cover-wrap {
   width: 100% !important;
   height: auto !important;
   aspect-ratio: 1 / 1;
+}
+
+.np-cover .cover {
+  width: 100%;
+  height: 100%;
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.16),
     0 32px 80px rgba(0, 0, 0, 0.6),
@@ -273,8 +287,8 @@
 .np-glyph .np-fill { white-space: pre; }
 
 @media (max-width: 1240px) {
-  .now-page { --np-w: calc(100% - 64px); }
-  .np-body { grid-template-columns: minmax(0, 300px) minmax(0, 1fr); gap: 44px; }
+  .now-page { --np-w: calc(100% - 64px); --np-cover: min(300px, max(160px, calc(100vh - 400px))); }
+  .np-body { grid-template-columns: minmax(0, var(--np-cover)) minmax(0, 1fr); gap: 44px; }
 }
 
 /* ── 漫游：封面外两圈信号波 */
@@ -491,6 +505,16 @@
   display: flex;
   align-items: center;
   gap: 14px;
+}
+
+/*
+ * 音质菜单在这页得改向左展开。
+ * 底栏那颗胶囊贴着右下角，right:0 往上弹正合适；搬到播放页左组最左之后，
+ * 同一个 right:0 会让菜单从窗口左边伸出去——窄窗口下标题栏那几档直接被裁掉。
+ */
+.np-acts .q-menu {
+  left: 0;
+  right: auto;
 }
 
 /* 音质档在底栏是 10.5px 的小胶囊，这一页要跟工具行一起抬到 12px。 */

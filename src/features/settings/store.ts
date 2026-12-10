@@ -11,7 +11,8 @@ const FALLBACK: AppSettings = {
   reduceMotion: false,
   enabledProviders: [],
   onboarded: false,
-  eqEnabled: false,
+  /* 均衡器默认开着：开关只在设置里，界面里不再摆一个。 */
+  eqEnabled: true,
   eqGains: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
   eqPreset: "平直",
   closeToTray: true,

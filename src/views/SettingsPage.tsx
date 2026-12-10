@@ -53,7 +53,6 @@ function Appearance() {
         <div className="panel-head">
           <div>
             <div className="panel-title">壁纸库</div>
-            <div className="panel-desc">本地图片、视频与 Wallpaper Engine 订阅壁纸。</div>
           </div>
           <div className="panel-actions">
             <button className="btn ghost" onClick={() => void refresh()}>
@@ -144,8 +143,6 @@ function Appearance() {
             <span className="switch-knob" />
           </button>
         </div>
-        <div className="panel-desc">关闭后取消动效。</div>
-
         <div className="switch-row">
           <span className="switch-label">顶栏常显</span>
           <button
@@ -156,8 +153,6 @@ function Appearance() {
             <span className="switch-knob" />
           </button>
         </div>
-        <div className="panel-desc">关闭后顶栏收在窗口上方，鼠标碰到屏幕顶部才滑下来。</div>
-
         <div className="switch-row">
           <span className="switch-label">空态收起播放条</span>
           <button
@@ -168,7 +163,6 @@ function Appearance() {
             <span className="switch-knob" />
           </button>
         </div>
-        <div className="panel-desc">一首都没在放时，播放条先落成一条瘦条，鼠标离开底部一会儿就只剩一条细线。</div>
       </section>
 
       <LyricSettings />
@@ -214,7 +208,7 @@ function Playback() {
       <h1 className="page-title">播放与音质</h1>
 
       <section className="panel">
-        <div className="panel-title">音质</div>
+        <div className="panel-title">音质<span className="panel-note">档位由账号权限决定。</span></div>
         {soundProviders.map((id) => {
           /* 账号拿不到的档不画出来：画了就等于「选了之后静默降级」。 */
           const usable = usableTiers(id, accounts[id] ?? null);
@@ -245,7 +239,6 @@ function Playback() {
             </div>
           );
         })}
-        <div className="panel-desc">档位由账号权限决定。</div>
       </section>
 
       <section className="panel">
@@ -334,7 +327,6 @@ function Playback() {
             </span>
           </div>
         ))}
-        <div className="panel-desc">下载后断网可播。</div>
         <div className="panel-title">在线缓存</div>
         <div className="cache-row">
           <span className="cache-text">
@@ -370,7 +362,6 @@ function Playback() {
             </button>
           ))}
         </div>
-        <div className="panel-desc">播过的在线音频缓存在本机。</div>
       </section>
     </>
   );
@@ -407,8 +398,7 @@ function Sources() {
       <h1 className="page-title">平台与优先级</h1>
 
       <section className="panel">
-        <div className="panel-title">平台与优先级</div>
-        <div className="panel-desc">停用后不参与搜索与取流。</div>
+        <div className="panel-title">平台与优先级<span className="panel-note">停用后不参与搜索与取流。</span></div>
         <div className="src-list">
           {value.providerOrder.map((id, i) => {
             const acct = id === "local" ? undefined : accounts[id];
@@ -602,7 +592,7 @@ function About() {
         </div>
       </section>
       <section className="panel">
-        <div className="panel-title">本地</div>
+        <div className="panel-title">本地<span className="panel-note">数据目录含登录凭据与配置，日志用于反馈问题。</span></div>
         <div className="about-acts">
           <button className="ghost-btn" onClick={() => void window.aurora?.app.openUserData()}>
             打开数据目录
@@ -617,7 +607,6 @@ function About() {
             开源仓库
           </button>
         </div>
-        <div className="panel-desc">数据目录含登录凭据与配置。日志用于反馈问题。</div>
       </section>
     </>
   );
@@ -644,7 +633,7 @@ function Hotkeys() {
       <h1 className="page-title">快捷键</h1>
 
       <section className="panel">
-        <div className="panel-title">播放</div>
+        <div className="panel-title">播放<span className="panel-note">输入框聚焦时空格与方向键让位；Ctrl+K 与 Alt+←/→ 随时可用。</span></div>
         <div className="keys">
           {HOTKEYS.map((k) => (
             <div className="keys-row" key={k.name}>
@@ -657,7 +646,6 @@ function Hotkeys() {
             </div>
           ))}
         </div>
-        <div className="panel-desc">空格与方向键在输入框聚焦时让位；Ctrl+K 与 Alt+←/→ 随时可用。搜索面板打开时 ↑ ↓ 用于移动选择。</div>
       </section>
     </>
   );

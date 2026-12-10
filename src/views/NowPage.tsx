@@ -83,6 +83,8 @@ export function NowPage() {
   /* 这一档实际从哪家取到，就按那家列档位：母带只出现在网易云上。 */
   const byProvider = useSettings((s) => s.value.qualityByProvider);
   const fallbackQuality = useSettings((s) => s.value.quality);
+  /* 均衡器关着的时候没有面板可开：入口直接禁用，别让人点了没反应。 */
+  const eqEnabled = useSettings((s) => s.value.eqEnabled);
   const providerId = qualityProvider ?? track.source;
   const targetQuality = targetOf(byProvider, fallbackQuality, providerId);
   const { accounts } = useAccounts();
@@ -469,8 +471,9 @@ export function NowPage() {
             <button
               className={"icon-btn" + (eqOpen ? " on-accent" : "")}
               aria-label="均衡器"
-              title="均衡器"
+              title={eqEnabled ? "均衡器" : "均衡器已在设置里关闭"}
               data-act="eq"
+              disabled={!eqEnabled}
               onClick={() => {
                 setEqOpen((v) => !v);
                 setQueueOpen(false);

@@ -69,7 +69,6 @@ export function LyricSettings() {
           </button>
         ))}
       </div>
-      <div className="panel-desc">锁定后鼠标穿透，不能拖动与调字号。</div>
     </section>
   );
 }
@@ -83,7 +82,7 @@ export function PlaybackExtras() {
   return (
     <>
       <section className="panel">
-        <div className="panel-title">播放细节</div>
+        <div className="panel-title">播放细节<span className="panel-note">下次启动生效。</span></div>
 
         <div className="switch-row">
           <span className="switch-label">默认倍速</span>
@@ -102,11 +101,10 @@ export function PlaybackExtras() {
             </button>
           ))}
         </div>
-        <div className="panel-desc">下次启动生效。</div>
       </section>
 
       <section className="panel">
-        <div className="panel-title">歌词偏移</div>
+        <div className="panel-title">歌词偏移<span className="panel-note">正值提前，负值延后。</span></div>
         <label className="slider-row">
           <span className="slider-label">偏移</span>
           <input
@@ -122,7 +120,6 @@ export function PlaybackExtras() {
             {value.lyricOffsetSec.toFixed(1)} 秒
           </span>
         </label>
-        <div className="panel-desc">正值提前，负值延后。</div>
         <button className="ghost-btn" onClick={() => void patch({ lyricOffsetSec: 0 })}>
           复位
         </button>
@@ -142,7 +139,7 @@ export function PlaybackExtras() {
           </button>
         </div>
 
-        <div className="seg" style={{ flexWrap: "wrap" }}>
+        <div className="seg" style={{ flexWrap: "wrap", marginTop: 10 }}>
           {EQ_PRESETS.map((preset) => (
             <button
               key={preset.name}
@@ -201,7 +198,7 @@ export function StartSettings() {
       </section>
 
       <section className="panel">
-        <div className="panel-title">设置文件</div>
+        <div className="panel-title">设置文件<span className="panel-note">仅含设置项，不含登录凭证与缓存。</span></div>
         <div className="panel-actions">
           <button className="btn ghost" onClick={() => void exportSettings()}>
             导出设置
@@ -210,7 +207,6 @@ export function StartSettings() {
             导入设置
           </button>
         </div>
-        <div className="panel-desc">仅含设置项，不含登录凭证与缓存。</div>
         {note ? <div className="panel-desc">{note}</div> : null}
       </section>
     </>

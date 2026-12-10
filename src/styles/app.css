@@ -3,9 +3,16 @@
   display: grid;
   grid-template-columns: var(--sidebar-w) 1fr;
   grid-template-rows: 1fr var(--playbar-h);
+  transition: grid-template-rows 220ms cubic-bezier(0.22, 1, 0.36, 1);
   height: 100%;
   background: var(--bg);
   overflow: hidden;
+
+  /*
+   * 顶栏占掉的高度。栏常显时 48px，收起时归零——页面顶上那段留白本来就是给栏占的，
+   * 栏藏了还留着就是一块白。页面用 var(--topbar-inset) 拼自己的 padding，让它跟着走。
+   */
+  --topbar-inset: var(--topbar-h);
 }
 
 /* 壁纸层：用户选的图 / 视频，最底下 */
@@ -88,12 +95,17 @@
   opacity: 0.6;
 }
 
+.app[data-topbar="hidden"] { --topbar-inset: 0px; }
+
 /* 没有悬停的环境（触屏、遥控器）就别藏了，否则点不到。 */
 @media (hover: none) {
   .app[data-topbar="hidden"] .topbar {
     transform: none;
     opacity: 1;
   }
+
+  /* 触屏上栏是强制常显的，留白也得跟着常显，否则内容会被压到栏底下。 */
+  .app[data-topbar="hidden"] { --topbar-inset: var(--topbar-h); }
 }
 
 .brand {
@@ -171,7 +183,9 @@
   display: flex;
   flex-direction: column;
   gap: 18px;
-  padding: 52px 10px 10px;
+  /* 收起时也别贴顶：栏让出 48，这里只收回到 12。 */
+  padding: max(12px, calc(var(--topbar-inset) + 4px)) 10px 10px;
+  transition: padding-top 220ms cubic-bezier(0.22, 1, 0.36, 1);
   border-right: 1px solid var(--line);
   background: rgba(13, 13, 18, 0.52);
   position: relative;
@@ -256,7 +270,15 @@
   min-height: 0;
 }
 
-.page { padding: 74px 30px 40px; max-width: 1360px; }
+/*
+ * 74 拆成「顶栏高度 + 26 呼吸」。顶栏一收，上面那 48 就还给内容，
+ * 页面整体上提，不再留一条空带；栏滑下来时内容跟着下移，220ms 与栏同节奏。
+ */
+.page {
+  padding: calc(var(--topbar-inset) + 26px) 30px 40px;
+  max-width: 1360px;
+  transition: padding-top 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
 
 /* 页头去掉之后，新建这类动作单独占一行、贴右。 */
 .page-actions {
@@ -303,45 +325,20 @@
   height: var(--playbar-h);
   background: rgba(9, 9, 13, 0.9);
   backdrop-filter: blur(30px) saturate(1.4);
-  transition: height 240ms ease, transform 240ms ease;
-}
-
-/* 一首都没在放：留一行空态，不拿演示曲目占着播放条 */
-/* 空态靠左一行字，像一条状态条；居中放着，收起时会有字从细线里透出来。 */
-.playbar.is-idle {
-  display: flex;
-  align-items: center;
-  justify-content: flex-start;
-  padding-left: 26px;
-}
-.pb-empty {
-  font-size: 12.5px;
-  color: var(--text-3);
-  letter-spacing: 0.02em;
-  transition: opacity 160ms ease;
+  transition: height 220ms cubic-bezier(0.22, 1, 0.36, 1), transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 /*
- * 播放条三态：有歌 76、空态 28、睡着 6。
- * --playbar-h 同时喂给 grid 的行高和几个贴着底部的浮层，改一处大家一起动。
+ * 播放条两态：有歌 76、空着 6。
+ * --playbar-h 同时喂给播放条自身的 height、页面底部留白和几个贴着底部的浮层，改一处大家一起动。
  */
 .app[data-playbar="ready"] { --playbar-h: 76px; }
-.app[data-playbar="idle"] { --playbar-h: 28px; }
 .app[data-playbar="asleep"] { --playbar-h: 6px; }
 
 /* 收起时内容不许露头；只在空态剪，有歌时 EQ/队列浮层还挂在里面。 */
-.app[data-playbar="idle"] .playbar,
 .app[data-playbar="asleep"] .playbar {
   overflow: hidden;
-}
-
-.app[data-playbar="asleep"] .playbar {
   border-top-color: rgba(255, 255, 255, 0.06);
-}
-
-/* 睡着时那行字也淡掉，不然 6px 的高度里会露出半截笔画。 */
-.app[data-playbar="asleep"] .pb-empty {
-  opacity: 0;
 }
 
 /* 进度条贴播放条顶沿、通栏到底，像一条发光的进度线 */
@@ -1017,7 +1014,8 @@
   flex-direction: column;
   grid-column: 1 / -1;
   grid-row: 1 / -1;
-  padding-top: var(--topbar-h);
+  padding-top: var(--topbar-inset);
+  transition: padding-top 220ms cubic-bezier(0.22, 1, 0.36, 1);
   background: none;
 }
 

@@ -134,19 +134,6 @@ export function EqPanel({ onClose }: { onClose: () => void }) {
           </button>
         </header>
 
-        <div className="eq-toggle">
-          <span>启用</span>
-          <button
-            className={"switch" + (enabled ? " on" : "")}
-            role="switch"
-            aria-checked={enabled}
-            data-act="eq-switch"
-            onClick={() => void patch({ eqEnabled: !enabled })}
-          >
-            <span className="switch-knob" />
-          </button>
-        </div>
-
         <div className="eq-presets">
           {EQ_PRESETS.map((item) => (
             <button
@@ -174,7 +161,9 @@ export function EqPanel({ onClose }: { onClose: () => void }) {
         </div>
 
         <footer className="eq-foot">
-          <span className="eq-hint">{enabled ? "双击推子归零" : "打开后才会作用到声音"}</span>
+          <span className="eq-hint">
+            {enabled ? "双击推子归零" : "在设置里打开均衡器后才会作用到声音"}
+          </span>
           <button
             className="ghost-btn"
             data-act="eq-reset"

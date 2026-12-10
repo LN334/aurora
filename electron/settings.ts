@@ -74,7 +74,8 @@ const DEFAULTS: AppSettings = {
   /* 一开始什么都不推流，让用户第一次启动自己挑。本机是本地文件、不算平台，不在这张表里。 */
   enabledProviders: [],
   onboarded: false,
-  eqEnabled: false,
+  /* 默认开着：它的开关只放在设置里，播放界面上不再出现。 */
+  eqEnabled: true,
   eqGains: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
   eqPreset: "平直",
   closeToTray: true,

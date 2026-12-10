@@ -7,6 +7,7 @@ import { initWallpaperIpc, readConfig, scanDir, serveWallpaperProtocol, writeCon
 import { createMainWindow } from "./window";
 import { callProvider } from "./providers";
 import { initProviderIpc } from "./providers/ipc";
+import { isSystemPath } from "./local/guard";
 import { addLocalDirs, initLocalIpc } from "./local/ipc";
 import { serveMediaProtocol } from "./media/protocol";
 import { serveRemoteProtocol } from "./remote/protocol";
@@ -348,8 +349,10 @@ if (!debugRun && !app.requestSingleInstanceLock()) {
       writeConfig({ ...config, dirs, activeId: first?.id ?? config.activeId });
     }
     // 调试用：把指定目录直接挂进本机库（跳过文件选择框）。
+    // 这是自动入口，系统目录一律不收：C:\Windows\Media 那批提示音就是这么混进来的。
+    // 手动「添加文件夹」不受此限，用户点哪个就扫哪个。
     const localDir = process.argv.find((a) => a.startsWith("--local-dir="))?.slice("--local-dir=".length);
-    if (localDir) {
+    if (localDir && !isSystemPath(localDir)) {
       await addLocalDirs([localDir]).catch(() => undefined);
     }
     serveWallpaperProtocol();

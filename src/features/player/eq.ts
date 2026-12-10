@@ -95,6 +95,31 @@ export function applyEq(): void {
 
 let freqData = new Uint8Array(0);
 
+/** 原始频谱字节（0–255），给调音台的电平图用；音频图还没建好时是 null。 */
+export function spectrumBytes(): Uint8Array | null {
+  if (!analyser) return null;
+  if (freqData.length !== analyser.frequencyBinCount) {
+    freqData = new Uint8Array(analyser.frequencyBinCount);
+  }
+  analyser.getByteFrequencyData(freqData);
+  return freqData;
+}
+
+/** 原始时域字节，128 是静音中位；画波形与算峰值/RMS 都用它。 */
+export function waveformBytes(): Uint8Array | null {
+  if (!analyser) return null;
+  if (sample.length !== analyser.fftSize) sample = new Uint8Array(analyser.fftSize);
+  analyser.getByteTimeDomainData(sample);
+  return sample;
+}
+
+/** 输出采样率与 AudioContext 状态，电平面板底下一行读数用。 */
+export function audioInfo(): { sampleRate: number; state: string } | null {
+  if (!ctx) return null;
+  return { sampleRate: ctx.sampleRate, state: ctx.state };
+}
+
+
 /**
  * 频谱柱：按对数分箱取峰值，32 根覆盖 40Hz–16kHz。
  *

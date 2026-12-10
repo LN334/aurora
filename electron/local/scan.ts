@@ -3,6 +3,7 @@ import path from "node:path";
 import { parseFile } from "music-metadata";
 import type { LocalTrack } from "./types";
 import { writeCover } from "./covers";
+import { isSystemPath } from "./guard";
 
 const AUDIO = new Set([".mp3", ".flac", ".m4a", ".aac", ".wav", ".ogg", ".opus", ".wma", ".aiff", ".ape"]);
 
@@ -23,6 +24,8 @@ function walk(root: string, dir: string, depth: number, out: string[]): void {
     if (name.startsWith(".") || name === "node_modules" || name === "$RECYCLE.BIN") continue;
     const full = path.join(dir, name);
     if (entry.isDirectory()) {
+      /* 自动往下扫时绕开系统目录：选了整个盘也不会把 Windows、Program Files 收进来。 */
+      if (isSystemPath(full)) continue;
       walk(root, full, depth + 1, out);
     } else if (entry.isFile() && AUDIO.has(path.extname(name).toLowerCase())) {
       out.push(full);

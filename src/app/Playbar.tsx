@@ -62,6 +62,8 @@ export function Playbar() {
   const volume = useSettings((s) => s.value.volume);
   const byProvider = useSettings((s) => s.value.qualityByProvider);
   const fallbackQuality = useSettings((s) => s.value.quality);
+  /* 开关搬去设置以后，关着就不该给入口：按钮直接禁用。 */
+  const eqEnabled = useSettings((s) => s.value.eqEnabled);
   /* 这一档实际从哪家取到，就按那家列档位：母带只出现在网易云上。 */
   const providerId = usePlayer((s) => s.qualityProvider) ?? track.source;
   const targetQuality = targetOf(byProvider, fallbackQuality, providerId);
@@ -101,13 +103,9 @@ export function Playbar() {
     return Math.min(1, Math.max(0, (clientX - r.left) / r.width));
   };
 
-  /* 一首都没在放时，播放条别挂演示曲目：留一行空态，等用户去点歌 */
+  /* 一首都没在放：不挂演示曲目，整条收成底部那条 6px 细线，这里只留空壳。 */
   if (!track.id) {
-    return (
-      <footer className="playbar is-idle">
-        <div className="pb-empty">未在播放</div>
-      </footer>
-    );
+    return <footer className="playbar" />;
   }
 
   const elapsed = Math.floor(track.duration * progress);
@@ -287,7 +285,8 @@ export function Playbar() {
           className={"icon-btn" + (eqOpen ? " on-accent" : "")}
           data-act="eq"
           aria-label="均衡器"
-          title="均衡器"
+          title={eqEnabled ? "均衡器" : "均衡器已在设置里关闭"}
+          disabled={!eqEnabled}
           onClick={() => {
             setEqOpen((v) => !v);
             setQueueOpen(false);

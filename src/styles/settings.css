@@ -1,5 +1,7 @@
 .settings {
-  padding: 64px 40px 56px;
+  /* 64 = 顶栏 48 + 16；栏收起时上半截还给内容。 */
+  padding: max(24px, calc(var(--topbar-inset) + 16px)) 40px 56px;
+  transition: padding-top 220ms cubic-bezier(0.22, 1, 0.36, 1);
   max-width: 880px;
   margin: 0 auto;
 }
@@ -23,6 +25,13 @@
 }
 
 .panel-title { font-size: 14px; font-weight: 620; }
+/* 说明跟着标题走：不再单独占一行，省得每段下面挂一条灰字。 */
+.panel-note {
+  margin-left: 10px;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--text-3);
+}
 .panel-desc { margin-top: 4px; font-size: 12px; color: var(--text-3); }
 
 .btn {

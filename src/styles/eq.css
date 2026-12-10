@@ -63,15 +63,6 @@
   color: var(--text);
 }
 
-.eq-toggle {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 4px 0 10px;
-  font-size: 12.5px;
-  color: var(--text-2);
-}
-
 .eq-presets {
   display: flex;
   flex-wrap: wrap;
@@ -209,25 +200,65 @@
   font-size: 11.5px;
 }
 
-/* 电平：底对齐的竖条，用 transform 缩放，不动布局。 */
-.eq-meter {
-  display: flex;
-  align-items: flex-end;
-  gap: 2px;
-  height: 44px;
-  margin: 2px 0 10px;
-  padding: 0 2px 1px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+/*
+ * 电平：频率柱 + 时域波形 + 四项读数，挂在预设与推子之间。
+ * 波形区压到 64px —— 下面十个推子已经占了三百来像素，这里再高面板就要滚。
+ */
+.eq-live {
+  margin: 0 0 10px;
+  padding: 8px 10px 6px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.045);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
 }
 
-.eq-meter span {
-  flex: 1;
-  height: 100%;
-  border-radius: 2px 2px 0 0;
-  background: linear-gradient(180deg, #8b7cff, #4ad3c4);
-  transform: scaleY(0.02);
-  transform-origin: 50% 100%;
-  opacity: 0.9;
-  will-change: transform;
+.eq-live-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+
+.eq-live-title {
+  font-size: 12px;
+  color: var(--text-2);
+}
+
+.eq-live-hint {
+  font-size: 10.5px;
+  color: var(--text-3);
+}
+
+.eq-live-scope {
+  display: block;
+  width: 100%;
+  height: 64px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.24);
+}
+
+.eq-live-meters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px 14px;
+  margin-top: 6px;
+}
+
+.eq-live-meters span {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  font-size: 11px;
+}
+
+.eq-live-k {
+  color: var(--text-3);
+  font-style: normal;
+}
+
+.eq-live-v {
+  color: var(--text-2);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
 }
 
