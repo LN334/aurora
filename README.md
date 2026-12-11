@@ -2,7 +2,7 @@
 
 <p align="center"><img src="build/icon.png" width="104" height="104" alt="Aurora"></p>
 
-<p align="center">音乐播放器，将多个平台的曲库合成一份。</p>
+<p align="center">音乐播放器，将多个平台的曲库合成一份</p>
 
 <p align="center">
   <a href="https://github.com/LN334/aurora/releases/latest"><img alt="版本" src="https://img.shields.io/github/v/release/LN334/aurora?label=%E7%89%88%E6%9C%AC&color=36aef3"></a>
