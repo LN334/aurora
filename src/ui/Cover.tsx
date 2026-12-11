@@ -1,4 +1,5 @@
 import { providerLogo } from "./ProviderLogo";
+import { sizedCover } from "./coverUrl";
 
 function hash(s: string): number {
   let h = 2166136261;
@@ -46,7 +47,13 @@ export function Cover({
   badges?: string[];
 }) {
   /* fromProvider 已统一升 https，这里再兜一层：直接拿 provider 封面传进来的调用点不会漏。 */
-  const image = src && src.startsWith("http://") ? "https://" + src.slice(7) : src;
+  const original = src && src.startsWith("http://") ? "https://" + src.slice(7) : src;
+  /*
+   * 按实际画出来的尺寸要图：平台默认给原始大图，3000 方一张就是 36MB 解码内存。
+   * 缩放失败（图床不认这个参数）时 onError 退回原地址，封面不会变成破图。
+   */
+  const dpr = typeof window === "undefined" ? 1 : Math.min(2, window.devicePixelRatio || 1);
+  const image = sizedCover(original, size * dpr);
   const logos = (badges ?? []).map((id) => providerLogo(id)).filter((u): u is string => Boolean(u));
   const badge = size >= 150 ? 24 : size >= 90 ? 18 : 14;
   const inset = size >= 90 ? 8 : 5;
@@ -62,7 +69,18 @@ export function Cover({
           ...(image ? {} : { background: coverBackground(seed) }),
         }}
       >
-        {image ? <img src={image} alt="" loading="lazy" /> : null}
+        {image ? (
+          <img
+            src={image}
+            alt=""
+            loading="lazy"
+            decoding="async"
+            onError={(event) => {
+              const el = event.currentTarget;
+              if (original && el.src !== original) el.src = original;
+            }}
+          />
+        ) : null}
       </div>
       {logos.length > 0 ? (
         <span className="cover-badges" style={{ right: inset, bottom: inset, gap: badge >= 18 ? 3 : 2 }}>

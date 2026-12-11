@@ -61,10 +61,16 @@ async function dirBytes(dir: string): Promise<number> {
 export async function storageReport(): Promise<StorageReport> {
   const root = app.getPath("userData");
   const [total, ...sizes] = await Promise.all([dirBytes(root), ...OWNED.map((item) => dirBytes(item.dir()))]);
+  /*
+   * 在线缓存按「已完成的整曲」报数，与清理弹窗同一口径。
+   * 目录里还有没下完的半首，那部分算进「浏览器缓存与其他」，否则同一页两个
+   * 在线缓存数字会差出几百兆，而「清除缓存」按哪一个都不对。
+   */
+  const cache = await mediaCache().stats();
   const items: StorageItem[] = OWNED.map((item, index) => ({
     key: item.key,
     label: item.label,
-    bytes: sizes[index] ?? 0,
+    bytes: item.key === "cache" ? cache.bytes : sizes[index] ?? 0,
   }));
   const known = items.reduce((sum, item) => sum + item.bytes, 0);
   items.push({ key: "other", label: "浏览器缓存与其他", bytes: Math.max(0, total - known) });

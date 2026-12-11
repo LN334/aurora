@@ -2,15 +2,17 @@ import netease from "../assets/providers/netease.png";
 import qq from "../assets/providers/qq.png";
 import kugou from "../assets/providers/kugou.png";
 import qishui from "../assets/providers/qishui.png";
+import bilibili from "../assets/providers/bilibili.png";
 import { SOURCE_LABEL, type SourceId } from "../features/library/model";
 
 /**
  * 平台标识用各家 App 图标本身。
  *
- * 图标在 assets/providers 下，底色已抠掉，只留图形，所以深色底上不用再垫色块。
+ * 图标在 assets/providers 下。除 B 站（官方 512 图标自带粉色底，角上那枚 WEB 角标已抹掉）
+ * 外都是抠掉底色只留图形的，所以深色底上不用再垫色块。
  * 本机没有品牌图标，来源栏里不画。
  */
-const LOGO: Partial<Record<SourceId, string>> = { netease, qq, kugou, qishui };
+const LOGO: Partial<Record<SourceId, string>> = { netease, qq, kugou, qishui, bilibili };
 
 /** 单个平台的图标地址；给封面角标这类不走列表的场景用。 */
 export function providerLogo(id: string): string | undefined {

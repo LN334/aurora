@@ -5,6 +5,7 @@ import { useView } from "../../app/view";
 import { usePlayer, type NoticeInfo } from "./store";
 import { loadLast } from "./persist";
 import { applyEq, attachEq, remoteUrl, resumeEq } from "./eq";
+import { resolveStream } from "./stream";
 
 const RATES = [0.75, 1, 1.25, 1.5, 2];
 
@@ -108,57 +109,38 @@ function explain(failures: { provider: SourceId; message: string }[]): NoticeInf
       action: { label: "去登录", onClick: () => useView.getState().setView("account") },
     };
   }
+  /* 超时是网络/上游的事，说出台具体是这家挂了会误导人 */
+  const timeouts = failures.filter((f) => f.message.includes("响应超时"));
+  if (timeouts.length >= 2) {
+    return { text: "音源响应超时，检查网络后再试", tone: "warn" };
+  }
   return { text: failures[failures.length - 1].message, tone: "error" };
 }
 
 export async function loadTrack(track: Track): Promise<boolean> {
   if (!track.id) return false;
   const a = audio();
-  const api = window.aurora?.provider;
-  if (!api) return false;
-
-  const candidates = candidatesOf(track);
-  if (candidates.length === 0) return false;
+  if (!window.aurora?.provider) return false;
+  if (candidatesOf(track).length === 0) return false;
 
   loadingFor = track.id;
-  let url: string | null = null;
-  let level: string | null = null;
-  let sourceProvider: string | null = null;
-  const failures: { provider: SourceId; message: string }[] = [];
+  /*
+   * 本地下载 → 按平台优先级逐家问地址。每家都有超时、整首有总预算，
+   * 这一段全在 resolveStream 里：上游卡住时不能一直等。
+   */
+  const resolved = await resolveStream(track, { isStale: () => loadingFor !== track.id });
+  if (resolved.stale) return false;
 
-  /* 下载过的先读本地文件：断网也能放，且不必再向平台要地址。 */
-  const local = await window.aurora?.download?.local(track.id).catch(() => null);
-  if (local) {
-    url = local;
-    level = "本地";
-    sourceProvider = "local";
-  }
-
-  for (const c of candidates) {
-    if (url) break;
-    const res = await api.call<{ url: string; level?: string }>(c.provider, "stream", [
-      c.nativeId,
-      { title: track.title, artist: track.artist }
-    ]);
-    if (loadingFor !== track.id) return false;
-    if (res.ok && res.data.url) {
-      url = res.data.url;
-      level = res.data.level ?? null;
-      sourceProvider = c.provider;
-      break;
-    }
-    if (!res.ok) failures.push({ provider: c.provider as SourceId, message: res.message });
-  }
-  if (!url) {
+  if (!resolved.url) {
     /* 点了没声必须有解释：是版权下架、需要登录，还是网络 */
-    usePlayer.getState().setNotice(explain(failures) ?? { text: "暂时无法获取音源", tone: "error" });
+    usePlayer.getState().setNotice(explain(resolved.failures) ?? { text: "暂时无法获取音源", tone: "error" });
     usePlayer.getState().pause();
     return false;
   }
 
   /* 设置页承诺「播放条显示实际拿到的档位」，档位就从这里带出去 */
-  usePlayer.getState().setQuality(level, sourceProvider ?? undefined);
-  a.src = /^https?:/i.test(url) ? remoteUrl(url) : url;
+  usePlayer.getState().setQuality(resolved.level, resolved.provider ?? undefined);
+  a.src = /^https?:/i.test(resolved.url) ? remoteUrl(resolved.url) : resolved.url;
   a.playbackRate = playbackRate;
   a.currentTime = 0;
 

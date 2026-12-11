@@ -3,6 +3,7 @@ import { Cover, coverHue } from "../ui/Cover";
 import { DiscWall } from "../ui/DiscWall";
 import { TrackList } from "../ui/TrackList";
 import { Icon, type IconName } from "../ui/Icon";
+import { sizedCover } from "../ui/coverUrl";
 
 import { useDiscover, useCatalog } from "../features/catalog/store";
 import { trackFromProvider } from "../features/library/fromProvider";
@@ -436,7 +437,7 @@ export function HomePage() {
             <span className={cover ? "quick-mark has-cover" : "quick-mark"}>
               {cover ? (
                 <>
-                  <img src={cover} alt="" loading="lazy" />
+                  <img src={sizedCover(cover, 88) ?? cover} alt="" loading="lazy" />
                   <span className="quick-mark-icon">
                     <Icon name={icon} size={11} />
                   </span>

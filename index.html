@@ -17,7 +17,8 @@
       全部是 CSS 渐变（一次性栅格化）加 transform/opacity 动画（只走合成器），
       主线程忙的时候画面也不会停。
 
-      揭幕逻辑在 src/main.tsx：首帧之后按最短停留收掉，不拿网络请求当闸门。
+      揭幕逻辑在 src/features/boot/splash.ts：界面就绪 + 预热收工且至少停留 1.6s，
+   慢网络 3.6s 放人——动画有完整的一遍，又不至于把人晾在开屏上。
     -->
                     <style>
       #splash {
@@ -26,7 +27,7 @@
         z-index: 9999;
         overflow: hidden;
         background: #05060a;
-        transition: opacity 260ms ease;
+        transition: opacity 380ms ease;
       }
       #splash.is-gone {
         opacity: 0;
@@ -38,7 +39,7 @@
         position: absolute;
         inset: 0;
         opacity: 0;
-        animation: splash-in 520ms ease 120ms forwards;
+        animation: splash-in 640ms ease 160ms forwards;
       }
       @keyframes splash-in {
         to { opacity: 1 }
@@ -69,7 +70,7 @@
         justify-content: center;
         opacity: 0;
         transform: translateY(10px);
-        animation: splash-word 760ms cubic-bezier(0.22, 0.7, 0.25, 1) 200ms forwards;
+        animation: splash-word 980ms cubic-bezier(0.22, 0.7, 0.25, 1) 300ms forwards;
       }
       #splash .name {
         font: 300 38px/1 "Segoe UI", system-ui, "Microsoft YaHei", sans-serif;

@@ -39,7 +39,7 @@ export function Sidebar() {
   const catalog = useCatalog();
   const localTracksCount = useLocal((s) => s.tracks.length);
   /* 顶栏收起来以后，搜索得有个看得见的入口：点了滑下顶栏并把光标放进去。 */
-  const requestSearchFocus = useChrome((s) => s.requestSearchFocus);
+  const openSearch = useChrome((s) => s.openSearch);
 
   /* 计数尽量真：有了就显示，没有就不显示，不拿假数字撑场面 */
   const count = (n: number) => (n > 0 ? n : undefined);
@@ -97,7 +97,7 @@ export function Sidebar() {
   return (
     <nav className="sidebar">
       <div className="side-group side-search-group">
-        <button className="side-item side-search" onClick={requestSearchFocus}>
+        <button className="side-item side-search" onClick={openSearch}>
           <span className="side-ico">
             <Icon name="search" size={17} />
           </span>

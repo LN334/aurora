@@ -1,5 +1,6 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { Topbar } from "./app/Topbar";
+import { SearchPalette } from "./app/SearchPalette";
 import { Sidebar } from "./app/Sidebar";
 import { Playbar } from "./app/Playbar";
 import { Notice } from "./ui/Notice";
@@ -7,10 +8,10 @@ import { useView } from "./app/view";
 import { useAudioSync } from "./features/player/useAudioSync";
 import { useHotkeys } from "./features/player/useHotkeys";
 import { useTray } from "./app/useTray";
-import { useChrome } from "./app/chrome";
 import { usePlaybarState } from "./app/usePlaybarState";
 import { LyricBridge } from "./app/LyricBridge";
-import { hideSplash, splashHeld } from "./features/boot/splash";
+import { markUiReady, markWarmDone, splashHeld } from "./features/boot/splash";
+import { warmUp } from "./features/boot/warmup";
 import { useSettings } from "./features/settings/store";
 import { usePlayer } from "./features/player/store";
 import { useCommentPanel } from "./app/commentPanel";
@@ -61,13 +62,21 @@ export default function App() {
     void initLocal();
   }, [init, initSettings, initLocal]);
 
+  /*
+   * 揭幕交给开屏那边的调度：这里只报「界面就绪」，再把预热跑起来。
+   * 设置回来之后才算就绪——首次启动要按 onboarded 决定画引导页还是主界面，
+   * 早报一下会闪一帧首页再被盖成引导页。设置只是一个 IPC，几毫秒。
+   */
   useEffect(() => {
-    /*
-     * 设置回来之后才揭幕：首次启动要按 onboarded 决定画引导页还是主界面，
-     * 早揭一下会闪一帧首页再被盖成引导页。设置只是一个 IPC，几毫秒。
-     */
-    if (settingsReady && !splashHeld) hideSplash();
-  }, [settingsReady]);
+    if (!settingsReady || splashHeld) return;
+    markUiReady();
+    /* 引导页不需要任何数据，别为它多等一轮接口。 */
+    if (!onboarded) {
+      markWarmDone();
+      return;
+    }
+    void warmUp().finally(markWarmDone);
+  }, [settingsReady, onboarded]);
 
   /* 默认倍速只在本次启动应用一次：播放中在播放条上改的临时倍速不要被设置盖回去。 */
   useEffect(() => {
@@ -110,10 +119,9 @@ export default function App() {
     catalogRefresh();
   }, [settingsReady, onboarded, enabledKey, catalogRefresh]);
 
-  /* 播放条与顶栏的收起都交给样式按 data 属性走，这里只把状态算出来挂上去。 */
+  /* 播放条的收起交给样式按 data 属性走，这里只把状态算出来挂上去。
+     顶栏的 data 属性由 Topbar 自己写——它一开一合就重渲整个 App 的话，首页那一片卡片会卡。 */
   const playbarState = usePlaybarState();
-  const topbarRevealed = useChrome((s) => s.topbarRevealed);
-  const alwaysShowTopbar = useSettings((s) => s.value.alwaysShowTopbar);
 
   /* 设置没回来之前什么都不画（开屏还盖着），免得 onboarded 的初值 false 让引导页闪一下。 */
   if (!settingsReady) return null;
@@ -143,7 +151,6 @@ export default function App() {
       className={"app" + (view === "now" && !detail ? " is-now" : "")}
       data-motion={reduceMotion ? "off" : "on"}
       data-playbar={playbarState}
-      data-topbar={alwaysShowTopbar || topbarRevealed ? "shown" : "hidden"}
     >
       <Wallpaper />
       <div className="paper" />
@@ -157,6 +164,7 @@ export default function App() {
       <LyricBridge />
       <Playbar />
       <CommentShell />
+      <SearchPalette />
       <Notice />
     </div>
     );

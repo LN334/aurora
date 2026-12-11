@@ -157,6 +157,8 @@ contextBridge.exposeInMainWorld("aurora", {
     version: () => ipcRenderer.invoke("app:version"),
     storage: () => ipcRenderer.invoke("app:storage"),
     diagnostics: () => ipcRenderer.invoke("app:diagnostics"),
+    junkScan: () => ipcRenderer.invoke("app:junk-scan"),
+    junkClear: (keys: string[]) => ipcRenderer.invoke("app:junk-clear", keys),
     log: (scope: string, message: string) => ipcRenderer.invoke("app:log", scope, message),
   },
 });

@@ -2,12 +2,16 @@ node_modules/
 dist/
 dist-electron/
 release*/
+dist-release/
 *.log
 .DS_Store
 tsconfig.tsbuildinfo
 shots/
 *.local
 .auth-state/
+.dsh/
+%SystemDrive%/
+NVIDIA Corporation/
 .upd-feed/
 .probe*
 .p[0-9]*.cjs

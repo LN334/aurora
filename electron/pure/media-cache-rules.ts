@@ -18,7 +18,8 @@ export interface CacheFile {
 }
 
 const CACHE_LIMIT_MIN_MB = 0
-const CACHE_LIMIT_MAX_MB = 10_240
+/** 64 GB：差不多是一万首无损的体积，再大也不会有多少首歌能填满。 */
+const CACHE_LIMIT_MAX_MB = 65_536
 
 /** Sweep down to 90% of the cap, not to the cap itself. */
 const SWEEP_TARGET = 0.9

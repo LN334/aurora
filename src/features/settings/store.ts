@@ -17,13 +17,13 @@ const FALLBACK: AppSettings = {
   eqPreset: "平直",
   closeToTray: true,
   trayHintShown: false,
-  mediaCacheLimitMb: 1024,
+  mediaCacheLimitMb: 8192,
   lyricLocked: true,
   lyricSize: 28,
   lyricTranslation: true,
   lyricOffsetSec: 0,
   defaultRate: 1,
-  alwaysShowTopbar: false,
+  alwaysShowTopbar: true,
   autoHidePlaybar: true,
 };
 

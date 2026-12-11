@@ -13,6 +13,7 @@ import { serveMediaProtocol } from "./media/protocol";
 import { serveRemoteProtocol } from "./remote/protocol";
 import { initSettingsIpc } from "./settings-ipc";
 import { initCacheIpc } from "./cache/ipc";
+import { initCleanupIpc } from "./cleanup";
 import { initDiagnosticsIpc } from "./diagnostics";
 import { initDownloadIpc } from "./downloads";
 import { currentUpdateState, initUpdater } from "./updater";
@@ -364,6 +365,7 @@ if (!debugRun && !app.requestSingleInstanceLock()) {
     initSettingsIpc();
     initCacheIpc();
     initDiagnosticsIpc();
+    initCleanupIpc();
     initDownloadIpc();
     initUpdater();
     initLyricWindow(() => mainWin);
@@ -485,6 +487,31 @@ if (!debugRun && !app.requestSingleInstanceLock()) {
           app.exit(0);
         }, 1500);
       }, 2500);
+      return;
+    }
+    /* 调试用：跑一段时间后 dump 各进程内存与渲染端计数，用来找内存大户。 */
+    const memProbe = process.argv.find((a) => a.startsWith("--mem-probe="))?.slice("--mem-probe=".length);
+    if (memProbe) {
+      const waitMs = Number(process.argv.find((a) => a.startsWith("--mem-after="))?.split("=")[1]) || 9000;
+      setTimeout(() => {
+        void (async () => {
+          const metrics = app.getAppMetrics().map((metric) => ({ ...metric }));
+          const mainUsage = { ...process.memoryUsage() };
+          const renderers: unknown[] = [];
+          for (const probeWin of BrowserWindow.getAllWindows()) {
+            const info = await probeWin.webContents
+              .executeJavaScript(
+                "(() => ({ url: location.href, heapMB: performance.memory ? +(performance.memory.usedJSHeapSize / 1048576).toFixed(1) : null, totalHeapMB: performance.memory ? +(performance.memory.totalJSHeapSize / 1048576).toFixed(1) : null, nodes: document.getElementsByTagName('*').length, images: document.images.length, loadedImgs: [...document.images].filter((im) => im.complete && im.naturalWidth > 0).length, resources: performance.getEntriesByType('resource').length }))()",
+              )
+              .catch(() => null);
+            renderers.push({ id: probeWin.id, visible: probeWin.isVisible(), info });
+          }
+          fs.mkdirSync("shots", { recursive: true });
+          fs.writeFileSync(memProbe, JSON.stringify({ metrics, renderers, mainUsage }, null, 2), "utf8");
+          quitting = true;
+          app.exit(0);
+        })();
+      }, waitMs);
       return;
     }
     win.webContents.on("did-fail-load", (_e, code, desc, url) => {

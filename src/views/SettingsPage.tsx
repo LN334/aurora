@@ -8,6 +8,8 @@ import { SOURCE_LABEL, type SourceId } from "../features/library/model";
 import { ProviderLogos } from "../ui/ProviderLogo";
 import { QUALITY_DEFAULT, QUALITY_TIERS, usableTiers } from "../features/player/quality";
 import type { UpdateState, WallpaperItem } from "../bridge/env";
+import { Modal } from "../ui/Modal";
+import { sizedCover } from "../ui/coverUrl";
 import { LyricSettings, PlaybackExtras, StartSettings } from "./SettingsExtras";
 
 function urlFor(id: string) {
@@ -23,7 +25,7 @@ function WallpaperTile({ item, active, onClick }: { item: WallpaperItem; active:
   return (
     <button className={"wp-tile" + (active ? " active" : "")} onClick={onClick} title={item.name}>
       {thumb ? (
-        <img src={urlFor(thumb)} alt="" loading="lazy" />
+        <img src={sizedCover(urlFor(thumb), 240) ?? urlFor(thumb)} alt="" loading="lazy" />
       ) : (
         <span className="wp-video-mark">
           <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor">
@@ -172,9 +174,10 @@ function Appearance() {
 
 const CACHE_LIMITS = [
   { value: 0, label: "不缓存" },
-  { value: 512, label: "512 MB" },
   { value: 1024, label: "1 GB" },
-  { value: 2048, label: "2 GB" }
+  { value: 8192, label: "8 GB" },
+  { value: 32768, label: "32 GB" },
+  { value: 65536, label: "64 GB" }
 ];
 
 interface StorageItem {
@@ -183,9 +186,25 @@ interface StorageItem {
   bytes: number;
 }
 
+interface JunkItem {
+  key: string;
+  label: string;
+  hint: string;
+  bytes: number;
+  count: number;
+}
+
+interface JunkReport {
+  totalBytes: number;
+  items: JunkItem[];
+}
+
 function formatMb(bytes: number): string {
   const mb = bytes / (1024 * 1024);
-  return mb >= 1024 ? (mb / 1024).toFixed(1) + " GB" : Math.round(mb) + " MB";
+  if (mb >= 1024) return (mb / 1024).toFixed(1) + " GB";
+  /* 日志这类只有几十 KB，四舍五入成 0 MB 会让人以为没有。 */
+  if (mb >= 1) return Math.round(mb) + " MB";
+  return Math.max(0, Math.round(bytes / 1024)) + " KB";
 }
 
 function Playback() {
@@ -466,6 +485,11 @@ function About() {
   const [upd, setUpd] = useState<UpdateState>({ status: "idle" });
   const [storage, setStorage] = useState<{ totalBytes: number; items: StorageItem[] } | null>(null);
   const [diag, setDiag] = useState("");
+  const [junkOpen, setJunkOpen] = useState(false);
+  const [junk, setJunk] = useState<JunkReport | null>(null);
+  const [picked, setPicked] = useState<string[]>([]);
+  const [junkBusy, setJunkBusy] = useState(false);
+  const [junkMsg, setJunkMsg] = useState("");
 
   useEffect(() => {
     void window.aurora?.app.version().then(setVersion);
@@ -473,6 +497,33 @@ function About() {
     void window.aurora?.app.storage().then(setStorage);
     return window.aurora?.updater.onState(setUpd);
   }, []);
+
+  const openJunk = () => {
+    setJunkOpen(true);
+    setJunk(null);
+    setPicked([]);
+    setJunkMsg("");
+    void window.aurora?.app.junkScan().then((report) => {
+      setJunk(report);
+      setPicked(report.items.filter((item) => item.bytes > 0).map((item) => item.key));
+    });
+  };
+
+  const runJunk = async () => {
+    if (!window.aurora || picked.length === 0) return;
+    setJunkBusy(true);
+    setJunkMsg("");
+    const result = await window.aurora.app.junkClear(picked);
+    setJunkBusy(false);
+    setPicked([]);
+    setJunkMsg(
+      "已释放 " +
+        formatMb(result.freedBytes) +
+        (result.failed.length > 0 ? "，有几项正被占用，下次启动再清。" : "。部分缓存要下次启动才会重建。")
+    );
+    void window.aurora.app.storage().then(setStorage);
+    void window.aurora.app.junkScan().then(setJunk);
+  };
 
   const busy = upd.status === "checking" || upd.status === "downloading";
   const label = (() => {
@@ -549,6 +600,7 @@ function About() {
             </div>
             <div className="upd-meta">
               {formatMb(upd.transferred)} / {formatMb(upd.total)}
+              {upd.source ? "　·　来自 " + upd.source : ""}
             </div>
           </>
         )}
@@ -565,6 +617,9 @@ function About() {
           <span className="cache-text">
             {storage ? "数据目录已用 " + formatMb(storage.totalBytes) : "正在读取用量"}
           </span>
+          <button className="ghost-btn" data-act="junk-open" onClick={openJunk}>
+            清理垃圾
+          </button>
           <button
             className="ghost-btn"
             data-act="diagnostics"
@@ -608,6 +663,60 @@ function About() {
           </button>
         </div>
       </section>
+
+      {junkOpen && (
+        <Modal title="清理垃圾" onClose={() => setJunkOpen(false)}>
+          <div className="junk-body">
+            {junk ? (
+              <div className="junk-list">
+                {junk.items.map((item) => (
+                  <label className={"junk-row" + (item.bytes === 0 ? " empty" : "")} key={item.key}>
+                    <input
+                      type="checkbox"
+                      checked={picked.includes(item.key)}
+                      disabled={item.bytes === 0}
+                      onChange={(event) => {
+                        setPicked((now) =>
+                          event.target.checked ? [...now, item.key] : now.filter((key) => key !== item.key)
+                        );
+                      }}
+                    />
+                    <span className="junk-name">
+                      {item.label}
+                      <span className="junk-hint">{item.hint}</span>
+                    </span>
+                    <span className="junk-size">{formatMb(item.bytes)}</span>
+                  </label>
+                ))}
+              </div>
+            ) : (
+              <div className="junk-scanning">正在统计…</div>
+            )}
+            {junkMsg && <div className="junk-msg">{junkMsg}</div>}
+            <div className="modal-acts">
+              <span className="junk-total">
+                {junk
+                  ? picked.length === 0
+                    ? "未选择"
+                    : "可清理 " +
+                      formatMb(junk.items.filter((i) => picked.includes(i.key)).reduce((sum, i) => sum + i.bytes, 0))
+                  : ""}
+              </span>
+              <button className="btn ghost" onClick={() => setJunkOpen(false)}>
+                关闭
+              </button>
+              <button
+                className="modal-ok"
+                data-act="junk-run"
+                disabled={junkBusy || picked.length === 0}
+                onClick={() => void runJunk()}
+              >
+                {junkBusy ? "正在清理" : "清理"}
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
     </>
   );
 }

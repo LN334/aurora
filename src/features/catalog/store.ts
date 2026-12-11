@@ -79,7 +79,7 @@ type CatalogState = {
   /** 用户收藏的专辑，专辑页用。 */
   albums: Album[];
   artists: Artist[];
-  init: () => void;
+  init: () => Promise<void>;
   refreshPlaylists: () => void;
   /** 推荐歌单换到下一批：按页向平台再要一屏，不是把已有卡片挪位置。 */
   morePlaylists: (page: number) => Promise<Playlist[]>;
@@ -88,6 +88,8 @@ type CatalogState = {
 };
 
 let started = false;
+/** 正在跑的首次装载；预热与页面同时要目录时共用这一份，不重复打接口。 */
+let inflight: Promise<void> | null = null;
 
 export const useCatalog = create<CatalogState>((set, get) => ({
   ready: false,
@@ -106,65 +108,90 @@ export const useCatalog = create<CatalogState>((set, get) => ({
   artists: [],
 
   init: () => {
-    if (started || get().loading) return;
+    if (inflight) return inflight;
+    if (started && get().ready) return Promise.resolve();
     started = true;
     set({ loading: true, error: null });
 
-    void (async () => {
-      try {
-        const [disc, mineIds, albumIds, artistIds, newIds] = await Promise.all([
-          gather("playlists", 54),
-          withCap("myPlaylists"),
-          withCap("myAlbums"),
-          withCap("myArtists"),
-          withCap("topAlbums"),
+    /*
+     * 首屏只等推荐歌单，其余三块后台补。
+     *
+     * 另一处要命的是顺序：以前先 await 推荐歌单、回来后才发「我的歌单/收藏/
+     * 关注」，两组网络串成一条，开屏白白多等一轮。现在五路请求同一时刻撒出去，
+     * 谁回来写谁。
+     */
+    const run = async () => {
+      const [mineIds, albumIds, artistIds, newIds] = await Promise.all([
+        withCap("myPlaylists"),
+        withCap("myAlbums"),
+        withCap("myArtists"),
+        withCap("topAlbums"),
+      ]);
+
+      const discP = gather("playlists", 54);
+      const mineP = Promise.all(
+        mineIds.map((id) => callOne<ProviderPlaylist[]>(id, "myPlaylists", [])),
+      );
+      /* 专辑页只放用户收藏的：四家各取「我收藏的专辑」再按同名合并。 */
+      const albumsP = Promise.all(
+        albumIds.map((id) => callOne<ProviderAlbum[]>(id, "myAlbums", [])),
+      );
+      /* 首页的新碟：四家各取「新碟上架」，与收藏无关。
+       * 取 36 张是给「换一批」留池子：一页 12 张，三页换完才向平台再要。 */
+      const newP = Promise.all(
+        newIds.map((id) => callOne<ProviderAlbum[]>(id, "topAlbums", [36])),
+      );
+      /* 艺人页只放用户关注的：四家各取「我关注的歌手」再合并。 */
+      const artistsP = Promise.all(
+        artistIds.map((id) => callOne<ProviderArtist[]>(id, "myArtists", [200])),
+      );
+
+      const head = (async () => {
+        try {
+          const disc = await discP;
+          set({
+            playlists: disc.playlists,
+            ready: true,
+            loading: false,
+            error: disc.playlists.length ? null : "目录读取失败，请检查网络后重试",
+          });
+        } catch (e) {
+          started = false;
+          set({ ready: true, loading: false, error: "目录读取失败：" + String(e) });
+        }
+      })();
+
+      const tail = head.then(async () => {
+        const [mine, albums, newAlbums, artists] = await Promise.all([
+          mineP,
+          albumsP,
+          newP,
+          artistsP,
         ]);
-        const mine = await Promise.all(
-          mineIds.map((id) => callOne<ProviderPlaylist[]>(id, "myPlaylists", [])),
-        );
-        /* 专辑页只放用户收藏的：四家各取「我收藏的专辑」再按同名合并。 */
-        const albums = await Promise.all(
-          albumIds.map((id) => callOne<ProviderAlbum[]>(id, "myAlbums", [])),
-        );
-        /* 首页的新碟：四家各取「新碟上架」，与收藏无关。
-         * 取 36 张是给「换一批」留池子：一页 12 张，三页换完才向平台再要。 */
-        const newAlbums = await Promise.all(
-          newIds.map((id) => callOne<ProviderAlbum[]>(id, "topAlbums", [36])),
-        );
-        /* 艺人页只放用户关注的：四家各取「我关注的歌手」再合并。 */
-        const artists = await Promise.all(
-          artistIds.map((id) => callOne<ProviderArtist[]>(id, "myArtists", [200])),
-        );
-        const albumList = mergeAlbums(
-          interleave(albums.map((a) => (a ?? []).map(albumFromProvider))),
-        );
-        const newList = mergeAlbums(
-          interleave(newAlbums.map((a) => (a ?? []).map(albumFromProvider))),
-        );
-        const artistList = mergeArtists(
-          interleave(artists.map((a) => (a ?? []).map(artistFromProvider))),
-        );
-        const mineList = mergePlaylists(
-          interleave(mine.map((m) => (m ?? []).map(playlistFromProvider))),
-        );
         set({
-          playlists: disc.playlists,
-          myPlaylists: mineList,
-          newAlbums: newList,
-          albums: albumList,
-          artists: artistList,
-          ready: true,
-          loading: false,
-          error:
-            disc.playlists.length || mineList.length || albumList.length || artistList.length
-              ? null
-              : "目录读取失败，请检查网络后重试",
+          myPlaylists: mergePlaylists(
+            interleave(mine.map((m) => (m ?? []).map(playlistFromProvider))),
+          ),
+          albums: mergeAlbums(interleave(albums.map((a) => (a ?? []).map(albumFromProvider)))),
+          newAlbums: mergeAlbums(
+            interleave(newAlbums.map((a) => (a ?? []).map(albumFromProvider))),
+          ),
+          artists: mergeArtists(
+            interleave(artists.map((a) => (a ?? []).map(artistFromProvider))),
+          ),
         });
-      } catch (e) {
-        started = false;
-        set({ ready: true, loading: false, error: "目录读取失败：" + String(e) });
-      }
-    })();
+      });
+
+      return { head, tail };
+    };
+
+    const boot = run();
+    /* 对外的 init() 只代表「首屏就绪」，开屏放行看这个 */
+    inflight = boot.then((r) => r.head).finally(() => {
+      inflight = null;
+    });
+    void boot.then((r) => r.tail).catch(() => {});
+    return inflight;
   },
 
   refresh: () => {
@@ -196,6 +223,35 @@ export const useCatalog = create<CatalogState>((set, get) => ({
  * 上一轮的平台内容，点开又提示「未启用」。
  */
 const songCache = new Map<string, Track[]>();
+/** 正在取的那一份：预热已经发起、首页再进页面时不再打第二遍。 */
+const songPending = new Map<string, Promise<void>>();
+
+function songKey(kind: DiscoverKind): string {
+  return kind + "|" + useSettings.getState().value.enabledProviders.join(",");
+}
+
+/**
+ * 预热：开屏期间就把新歌流取回来，进首页时命中缓存。
+ * 与页面里那份逻辑同一套（空结果重试一次、只缓存非空），避免两条路给出不同结果。
+ */
+export function prefetchDiscover(kind: DiscoverKind, limit = 12): Promise<void> {
+  const key = songKey(kind);
+  if (songCache.has(key)) return Promise.resolve();
+  const running = songPending.get(key);
+  if (running) return running;
+  const job = (async () => {
+    let next = (await gather(kind, limit)).songs;
+    if (next.length === 0) {
+      await new Promise((r) => setTimeout(r, 900));
+      next = (await gather(kind, limit)).songs;
+    }
+    if (next.length > 0) songCache.set(key, next);
+  })().finally(() => {
+    songPending.delete(key);
+  });
+  songPending.set(key, job);
+  return job;
+}
 
 export function useDiscover(kind: DiscoverKind, limit = 12): { songs: Track[]; loading: boolean } {
   const enabledKey = useSettings((s) => s.value.enabledProviders.join(","));
@@ -213,17 +269,10 @@ export function useDiscover(kind: DiscoverKind, limit = 12): { songs: Track[]; l
     let alive = true;
     setLoading(true);
     void (async () => {
-      // 第一次空（上游抖动）就重试一次；空结果不写缓存，否则这一页会永远空着
-      let next = (await gather(kind, limit)).songs;
+      // 预热已经在取就等它；否则自己取一份（同 prefetchDiscover 的规矩）
+      await prefetchDiscover(kind, limit);
       if (!alive) return;
-      if (next.length === 0) {
-        await new Promise((r) => setTimeout(r, 900));
-        if (!alive) return;
-        next = (await gather(kind, limit)).songs;
-        if (!alive) return;
-      }
-      if (next.length > 0) songCache.set(cacheKey, next);
-      setSongs(next);
+      setSongs(songCache.get(cacheKey) ?? []);
       setLoading(false);
     })();
     return () => {

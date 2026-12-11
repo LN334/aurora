@@ -35,29 +35,33 @@ async function loadCollected(): Promise<Album[]> {
   return mergeAlbums(groups.flat());
 }
 
+/** 预热：开屏期间先把收藏取回来，外壳与收藏页进来就有数字。 */
+export function prefetchCollectedAlbums(): Promise<Album[]> {
+  if (cache && Date.now() - cache.at < TTL) return Promise.resolve(cache.data);
+  if (inflight) return inflight;
+  inflight = loadCollected()
+    .then((data) => {
+      cache = { at: Date.now(), data };
+      return data;
+    })
+    .finally(() => {
+      inflight = null;
+    });
+  return inflight;
+}
+
 export function useCollectedAlbums(): Album[] {
   const [albums, setAlbums] = useState<Album[]>(() => cache?.data ?? []);
 
   useEffect(() => {
     let alive = true;
-    void (async () => {
-      if (cache && Date.now() - cache.at < TTL) {
-        setAlbums(cache.data);
-        return;
-      }
-      if (!inflight) {
-        inflight = loadCollected().finally(() => {
-          inflight = null;
-        });
-      }
-      try {
-        const data = await inflight;
-        cache = { at: Date.now(), data };
+    void prefetchCollectedAlbums()
+      .then((data) => {
         if (alive) setAlbums(data);
-      } catch {
+      })
+      .catch(() => {
         if (alive) setAlbums([]);
-      }
-    })();
+      });
     return () => {
       alive = false;
     };

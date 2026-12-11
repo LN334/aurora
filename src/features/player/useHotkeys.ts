@@ -15,7 +15,7 @@ function typing(target: EventTarget | null): boolean {
 /** 搜索面板有自己的按键（↑ ↓ 选行），面板内的按键不让全局快捷键抢。 */
 function inSearch(target: EventTarget | null): boolean {
   const el = target as HTMLElement | null;
-  return !!el?.closest?.(".search-wrap");
+  return !!el?.closest?.(".search-palette");
 }
 
 const clamp = (n: number) => Math.min(1, Math.max(0, n));
@@ -30,10 +30,11 @@ export function useHotkeys(): void {
       /*
        * 带修饰键的两组先处理：Ctrl+K 和 Alt+←/→ 是外壳级的动作，
        * 焦点在输入框里也该能用（顶栏收起后，搜索只能靠它唤出来）。
+       * Ctrl+K 在浮层已经开着时是关，符合「一个键进出」的习惯。
        */
       if (e.ctrlKey && !e.altKey && !e.shiftKey && !e.metaKey && e.code === "KeyK") {
         e.preventDefault();
-        useChrome.getState().requestSearchFocus();
+        useChrome.getState().toggleSearch();
         return;
       }
       if (e.altKey && !e.ctrlKey && !e.metaKey && (e.code === "ArrowLeft" || e.code === "ArrowRight")) {

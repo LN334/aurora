@@ -26,6 +26,8 @@ export function createMainWindow(isDev: boolean): BrowserWindow {
       nodeIntegration: false,
       sandbox: false,
       webSecurity: true,
+      // 界面里只有搜索框和几个设置输入框，英文拼写检查用不上，词典却是按进程加载的
+      spellcheck: false,
       // 自己画的界面里没有「用户手势」这回事，自动播放由应用自己决定
       autoplayPolicy: "no-user-gesture-required",
     },

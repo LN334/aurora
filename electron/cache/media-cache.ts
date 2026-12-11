@@ -65,6 +65,14 @@ export interface MediaCache {
 const EXT = '.bin'
 /** How long `stats()` may reuse the last directory walk, in ms. */
 const STATS_TTL_MS = 3000
+/**
+ * How often a finished download may trigger a full sweep, in ms.
+ *
+ * The budget can be tens of gigabytes, which means thousands of files; walking
+ * the whole directory after every single track would turn a cheap write into a
+ * noticeable stall. Overshooting the cap for half a minute costs a few tracks.
+ */
+const SWEEP_INTERVAL_MS = 30_000
 /** A track bigger than this is not something a music player should cache. */
 const MAX_ENTRY_BYTES = 200 * 1024 * 1024
 
@@ -72,6 +80,7 @@ export function createMediaCache(directory: string, limitMegabytes = 2048): Medi
   let limit = cacheLimitBytes(limitMegabytes)
   let ready: Promise<void> | null = null
   let statsCache: { at: number; value: MediaCacheStats } | null = null
+  let lastSweepAt = 0
 
   const ensure = (): Promise<void> => {
     if (!ready) {
@@ -110,6 +119,7 @@ export function createMediaCache(directory: string, limitMegabytes = 2048): Medi
   }
 
   const sweep = async (): Promise<void> => {
+    lastSweepAt = Date.now()
     const files = await walk()
     const total = files.reduce((sum, file) => sum + file.size, 0)
     if (total <= limit) return
@@ -203,7 +213,7 @@ export function createMediaCache(directory: string, limitMegabytes = 2048): Medi
         return false
       }
       statsCache = null
-      await sweep()
+      if (Date.now() - lastSweepAt > SWEEP_INTERVAL_MS) await sweep()
       return true
     },
 

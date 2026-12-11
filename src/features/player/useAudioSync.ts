@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { loadTrack, pauseAudio, playAudio, seekAudio, setRate, setVolume } from "./engine";
+import { prefetchNext } from "./prefetch";
 import { bindSmtc } from "./smtc";
 import { applyEq } from "./eq";
 import { saveLast } from "./persist";
@@ -25,6 +26,16 @@ export function useAudioSync() {
   useEffect(() => {
     void loadTrack(track);
   }, [track]);
+
+  /*
+   * 下一首预取：等当前这首解析完地址、开始出声再动手，免得两条取流同时抢带宽。
+   * 只预取一首（顺序播放的下一首），随机与单曲循环不预取。
+   */
+  useEffect(() => {
+    if (!playing) return;
+    const timer = window.setTimeout(prefetchNext, 1200);
+    return () => window.clearTimeout(timer);
+  }, [track, playing]);
 
   useEffect(() => {
     setVolume(muted ? 0 : volume);

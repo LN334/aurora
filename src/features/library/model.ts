@@ -79,7 +79,12 @@ export type Artist = {
 };
 
 export function fmtDuration(sec: number): string {
-  const m = Math.floor(sec / 60);
-  const s = Math.floor(sec % 60);
+  if (!Number.isFinite(sec) || sec < 0) return "--:--";
+  const total = Math.floor(sec);
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = total % 60;
+  // 一小时以上走 h:mm:ss，否则会看到 844:56 这种读不懂的长度
+  if (h > 0) return h + ":" + String(m).padStart(2, "0") + ":" + String(s).padStart(2, "0");
   return m + ":" + String(s).padStart(2, "0");
 }

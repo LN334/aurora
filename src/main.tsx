@@ -2,7 +2,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App";
 import { ErrorBoundary } from "./app/ErrorBoundary";
-import { hideSplash, splashHeld, startSplashFilm } from "./features/boot/splash";
+import { scheduleSplashFallback, startSplashFilm } from "./features/boot/splash";
 import "./styles/tokens.css";
 import "./styles/base.css";
 import "./styles/app.css";
@@ -17,18 +17,10 @@ import "./styles/eq.css";
 import "./styles/comments.css";
 
 /* 开屏在 index.html 里就已经在画了。
-   揭幕有两道保险：界面挂载后的 effect（App 里调 hideSplash），
-   以及这里的硬兜底——哪怕渲染直接抛错，也不会把开屏永远留在屏幕上。 */
-const shownAt = performance.now();
-const MIN_MS = 260;
-
-if (!splashHeld) {
-  window.setTimeout(() => {
-    window.setTimeout(hideSplash, Math.max(0, MIN_MS - (performance.now() - shownAt)));
-  }, 0);
-  /* 兜底 1400ms：比「界面挂载」晚，正常启动永远用不到它。 */
-  window.setTimeout(hideSplash, 1400);
-}
+   揭幕交给 features/boot/splash 里的调度：界面就绪 + 预热收工，且至少停留 1.6s，
+   慢网络到 3.6s 也放人。这里的定时器是最后一道保险——哪怕渲染直接抛错，
+   也不会把开屏永远留在屏幕上。 */
+scheduleSplashFallback();
 
 startSplashFilm();
 

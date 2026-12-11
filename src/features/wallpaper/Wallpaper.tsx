@@ -34,7 +34,7 @@ export function Wallpaper() {
   const preview = active ? urlOf(active.previewId) : "";
 
   return (
-    <div className="wallpaper" style={style} aria-hidden>
+    <div className="wallpaper" style={style} data-wp-blur={config.blur > 0 ? "on" : "off"} aria-hidden>
       {active?.kind === "scene" && active.pkgId ? (
         <WeScene key={active.pkgId} pkgId={active.pkgId} fallback={preview} />
       ) : active?.kind === "video" && active.entryId ? (

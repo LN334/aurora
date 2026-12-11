@@ -234,6 +234,7 @@ function openWindow() {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: false,
+      spellcheck: false,
     },
   });
   win.setAlwaysOnTop(true, "screen-saver");

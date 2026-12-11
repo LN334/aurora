@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { coverBackground } from "./Cover";
+import { sizedCover } from "./coverUrl";
 
 export type DiscTile = { key: string; label: string; tint: string; cover?: string | null };
 
@@ -81,7 +82,7 @@ export function DiscWall({
     const tile = tilesRef.current[index];
     if (!el) return;
     if (tile?.cover) {
-      el.style.background = "center / cover no-repeat url(\"" + tile.cover + "\")";
+      el.style.background = "center / cover no-repeat url(\"" + sizedCover(tile.cover, 260) + "\")";
     } else {
       el.style.background = tile ? tile.tint : "none";
     }

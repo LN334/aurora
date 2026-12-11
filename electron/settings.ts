@@ -80,13 +80,13 @@ const DEFAULTS: AppSettings = {
   eqPreset: "平直",
   closeToTray: true,
   trayHintShown: false,
-  mediaCacheLimitMb: 1024,
+  mediaCacheLimitMb: 8192,
   lyricLocked: true,
   lyricSize: 28,
   lyricTranslation: true,
   lyricOffsetSec: 0,
   defaultRate: 1,
-  alwaysShowTopbar: false,
+  alwaysShowTopbar: true,
   autoHidePlaybar: true,
 };
 
@@ -145,7 +145,7 @@ function sanitize(patch: Partial<AppSettings>, base: AppSettings): AppSettings {
   if (typeof patch.closeToTray === "boolean") next.closeToTray = patch.closeToTray;
   if (typeof patch.trayHintShown === "boolean") next.trayHintShown = patch.trayHintShown;
   if (typeof patch.mediaCacheLimitMb === "number" && Number.isFinite(patch.mediaCacheLimitMb)) {
-    next.mediaCacheLimitMb = Math.min(8192, Math.max(0, Math.round(patch.mediaCacheLimitMb)));
+    next.mediaCacheLimitMb = Math.min(65_536, Math.max(0, Math.round(patch.mediaCacheLimitMb)));
   }
   if (typeof patch.lyricLocked === "boolean") next.lyricLocked = patch.lyricLocked;
   if (typeof patch.lyricSize === "number" && LYRIC_SIZES.includes(patch.lyricSize)) {

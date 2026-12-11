@@ -246,7 +246,7 @@ export type UpdateState =
   | { status: "checking" }
   | { status: "available"; version: string; notes: string | null; size: number }
   | { status: "latest"; version: string }
-  | { status: "downloading"; percent: number; transferred: number; total: number; bps: number }
+  | { status: "downloading"; percent: number; transferred: number; total: number; bps: number; source: string }
   | { status: "ready"; version: string }
   | { status: "error"; message: string };
 
@@ -376,6 +376,12 @@ declare global {
           items: { key: string; label: string; bytes: number }[];
         }>;
         diagnostics: () => Promise<string>;
+        /** 清点可删的垃圾：缓存、日志、错误报告与断点残留。 */
+        junkScan: () => Promise<{
+          totalBytes: number;
+          items: { key: string; label: string; hint: string; bytes: number; count: number }[];
+        }>;
+        junkClear: (keys: string[]) => Promise<{ freedBytes: number; cleared: string[]; failed: string[] }>;
         log: (scope: string, message: string) => Promise<void>;
       };
     };
