@@ -28,6 +28,10 @@ export type AppSettings = {
   eqPreset: string;
   /** 关闭主窗时收进系统托盘。 */
   closeToTray: boolean;
+  /** 播放时阻止系统因闲置挂起（息屏照旧）。 */
+  preventSleepWhilePlaying: boolean;
+  /** 界面缩放档。 */
+  zoomFactor: number;
   /** 已经提示过「窗口在托盘里」。 */
   trayHintShown: boolean;
   /** 在线音频缓存上限（MB），0 表示关掉。 */
@@ -141,6 +145,20 @@ export type ProviderSearch = {
 export type ProviderResult<T> =
   | { ok: true; data: T }
   | { ok: false; code: string; message: string };
+
+/**
+ * 取流前探针的结论。
+ * resolved=false 表示探针自己没跑完（超时/网络断），此时不能据此判定音源坏了。
+ */
+export type ProbeInfo = {
+  resolved: boolean;
+  status: number;
+  bytes: number;
+  contentType: string;
+  /** 上游明确回的是空文件、错误页或 JSON 报错。 */
+  fake: boolean;
+  reason: string;
+};
 
 export type ProviderInfo = {
   id: ProviderId;
@@ -299,6 +317,8 @@ declare global {
       provider: {
         caps: () => Promise<ProviderInfo[]>;
         call: <T>(id: string, method: string, args?: unknown[]) => Promise<ProviderResult<T>>;
+        /** 拉前 16KB 看上游给的是不是空文件/错误页。探针自己失败时 resolved=false。 */
+        probe: (url: string) => Promise<ProbeInfo>;
       };
       settings: {
         get: () => Promise<AppSettings>;

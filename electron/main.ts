@@ -29,6 +29,7 @@ import { createTray, destroyTray, hasTray, installThumbar, refreshTrayMenu, show
 import { loadSettings, saveSettings } from "./settings";
 import { installProcessLogging, logDirectory, logLine, openAppLog } from "./app-log";
 import { initSmtcIpc, startSmtc, stopSmtc } from "./smtc";
+import { releasePowerBlocker } from "./power";
 
 // 与旧版 Aurora 的 productName 相同，默认会共用 %APPDATA%\aurora-player，
 // 两边的 settings.json、壁纸配置、缓存会互相覆盖。开发期必须先隔开。
@@ -125,6 +126,22 @@ async function captureAndExit(win: BrowserWindow, out: string) {
   if (sizeArg) {
     const [w, h] = sizeArg.slice("--size=".length).split("x").map(Number);
     if (w > 0 && h > 0) win.setSize(w, h, false);
+  }
+  /* 调试用：走一遍 resize → 延迟落盘，再读回 window-state.json，验窗口记忆这条链。 */
+  const winResize = process.argv.find((a) => a.startsWith("--win-resize="))?.slice("--win-resize=".length);
+  if (winResize) {
+    const [rw, rh] = winResize.split("x").map(Number);
+    if (rw > 0 && rh > 0) {
+      win.setSize(rw, rh, false);
+      await new Promise((r) => setTimeout(r, 900));
+    }
+    const stateFile = path.join(app.getPath("userData"), "window-state.json");
+    fs.mkdirSync("shots", { recursive: true });
+    fs.writeFileSync(
+      "shots/win-state.json",
+      fs.existsSync(stateFile) ? fs.readFileSync(stateFile, "utf-8") : "null",
+      "utf-8",
+    );
   }
   await new Promise((r) => setTimeout(r, 600));
   const VIEW_LABEL: Record<string, string> = {
@@ -329,11 +346,11 @@ const debugRun =
 if (!debugRun && !app.requestSingleInstanceLock()) {
   app.quit();
 } else {
+  // 再点一次桌面快捷方式（或 exe）时把主窗口叫回来。窗口可能已经收进托盘
+  // （close 走的是 win.hide()），对隐藏窗口 restore() 与 focus() 都不生效，
+  // 必须 show()——否则看上去像点了没反应。
   app.on("second-instance", () => {
-    const win = BrowserWindow.getAllWindows()[0];
-    if (!win) return;
-    if (win.isMinimized()) win.restore();
-    win.focus();
+    showWindow();
   });
 
   app.whenReady().then(async () => {
@@ -534,6 +551,7 @@ if (!debugRun && !app.requestSingleInstanceLock()) {
   app.on("will-quit", () => {
     stopSmtc();
     destroyTray();
+    releasePowerBlocker();
   });
   app.on("window-all-closed", () => {
     // 有托盘时关闭窗口只是收起来，真正退出走托盘菜单。

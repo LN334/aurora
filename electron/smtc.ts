@@ -5,6 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { logLine } from "./app-log";
 import { decodeMediaId } from "./media/protocol";
+import { syncPowerBlocker } from "./power";
 
 /**
  * 原生 SMTC 宿主进程。
@@ -164,6 +165,9 @@ async function pushState(raw: SmtcState): Promise<void> {
 
 export function initSmtcIpc(): void {
   ipcMain.on("smtc:state", (_event, state: SmtcState) => {
+    /* 播放状态是渲染层唯一会主动报的那份真值，系统休眠闸门就挂在它上面，
+       不再另开一条只有播放会用的通道。 */
+    syncPowerBlocker(state.status === "playing");
     void pushState(state);
   });
 }

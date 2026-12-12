@@ -16,6 +16,8 @@ const FALLBACK: AppSettings = {
   eqGains: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
   eqPreset: "平直",
   closeToTray: true,
+  preventSleepWhilePlaying: true,
+  zoomFactor: 1,
   trayHintShown: false,
   mediaCacheLimitMb: 8192,
   lyricLocked: true,

@@ -40,6 +40,10 @@ export interface AppSettings {
   eqPreset: string;
   /** 关闭主窗时收进系统托盘，而不是退出。 */
   closeToTray: boolean;
+  /** 播放时阻止系统因闲置挂起；息屏与屏幕保护照旧按电源计划走。 */
+  preventSleepWhilePlaying: boolean;
+  /** 界面缩放档，值取 ZOOM_LEVELS 里的一个。 */
+  zoomFactor: number;
   /** 已经用系统气泡提示过「窗口仍在托盘里」。 */
   trayHintShown: boolean;
   /** 已播过的在线音频落盘复用的上限，单位 MB；0 表示关掉。 */
@@ -79,6 +83,8 @@ const DEFAULTS: AppSettings = {
   eqGains: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
   eqPreset: "平直",
   closeToTray: true,
+  preventSleepWhilePlaying: true,
+  zoomFactor: 1,
   trayHintShown: false,
   mediaCacheLimitMb: 8192,
   lyricLocked: true,
@@ -92,6 +98,9 @@ const DEFAULTS: AppSettings = {
 
 /** 桌面歌词字号档，与 src/views/LyricWin.tsx 的 SIZES 一致。 */
 export const LYRIC_SIZES: readonly number[] = [20, 24, 28, 32, 36];
+
+/** 界面缩放档。比这更小的排版会挤字，更大的整页要横向滚。 */
+export const ZOOM_LEVELS: readonly number[] = [0.8, 0.9, 1, 1.1, 1.2, 1.3];
 
 /** 可保存的默认倍速，与 src/features/player/engine.ts 的 RATES 一致。 */
 const RATES: readonly number[] = [0.75, 1, 1.25, 1.5, 2];
@@ -143,6 +152,12 @@ function sanitize(patch: Partial<AppSettings>, base: AppSettings): AppSettings {
   }
   if (typeof patch.eqPreset === "string") next.eqPreset = patch.eqPreset.slice(0, 24);
   if (typeof patch.closeToTray === "boolean") next.closeToTray = patch.closeToTray;
+  if (typeof patch.preventSleepWhilePlaying === "boolean") {
+    next.preventSleepWhilePlaying = patch.preventSleepWhilePlaying;
+  }
+  if (typeof patch.zoomFactor === "number" && ZOOM_LEVELS.includes(patch.zoomFactor)) {
+    next.zoomFactor = patch.zoomFactor;
+  }
   if (typeof patch.trayHintShown === "boolean") next.trayHintShown = patch.trayHintShown;
   if (typeof patch.mediaCacheLimitMb === "number" && Number.isFinite(patch.mediaCacheLimitMb)) {
     next.mediaCacheLimitMb = Math.min(65_536, Math.max(0, Math.round(patch.mediaCacheLimitMb)));

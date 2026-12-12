@@ -400,8 +400,14 @@ export function initLyricWindow(mainGetter: () => BrowserWindow | null) {
     if (!value || typeof value !== "object") return;
     const raw = value as Partial<OverlayClock>;
     const base = typeof raw.position === "number" && Number.isFinite(raw.position) ? Math.max(0, raw.position) : 0;
-    /* 偏移在这里加：歌词窗只认「视觉位置」，不再自己算一份。 */
-    const position = Math.max(0, base + offsetSec * 1000);
+    /*
+     * 偏移在这里加：歌词窗只认「视觉位置」，不再自己算一份。
+     *
+     * 时钟两端都是秒（主窗发 quarter/4，桌面窗按秒外推、拿它比歌词时间轴），
+     * 这里曾经乘了 1000——设置里调 0.5 秒，桌面歌词会直接 +500 秒跳到全曲最后
+     * 一句，而详情页是对的，看起来像「桌面歌词坏了」。
+     */
+    const position = Math.max(0, base + offsetSec);
     cachedClock = { position, playing: raw.playing === true };
     win.webContents.send("lyric:clock", cachedClock);
   });

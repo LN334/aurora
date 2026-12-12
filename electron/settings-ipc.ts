@@ -3,6 +3,9 @@ import fs from "node:fs/promises";
 import { join } from "node:path";
 import { loadSettings, saveSettings, type AppSettings } from "./settings";
 import { refreshLyricPrefs } from "./lyric";
+import { refreshPowerBlocker } from "./power";
+import { getMainWindow } from "./window";
+import { applyZoom } from "./zoom";
 
 function focused(): BrowserWindow | null {
   return BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0] ?? null;
@@ -16,6 +19,9 @@ export function initSettingsIpc(): void {
     const value = saveSettings(patch);
     /* 字号、译文、歌词偏移是桌面歌词窗在用的，主窗存完要推过去。 */
     refreshLyricPrefs();
+    /* 缩放与睡眠开关是即时生效的：等下次重启才变，用户会以为开关坏了。 */
+    applyZoom(getMainWindow());
+    refreshPowerBlocker();
     return value;
   });
 

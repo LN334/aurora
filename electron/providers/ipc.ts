@@ -1,5 +1,6 @@
 import { ipcMain } from "electron";
 import { callProvider, providerInfos } from "./index";
+import { probeStream } from "../remote/probe";
 import type { ProviderId } from "./types";
 
 /**
@@ -30,5 +31,16 @@ export function initProviderIpc(): void {
       return { ok: false, code: "bad-method", message: "方法名不合法" };
     }
     return callProvider(request.provider as ProviderId, request.method, request.args ?? []);
+  });
+
+  /*
+   * 取流前的探针。放在主进程是因为页面 fetch 不到上游（没 CORS 头），
+   * 而这里还能顺手补上 B 站那种必需的 UA/Referer。
+   */
+  ipcMain.handle("provider:probe", (_event, url: unknown) => {
+    if (typeof url !== "string" || !/^https?:\/\//i.test(url)) {
+      return { resolved: false, status: 0, bytes: 0, contentType: "", fake: false, reason: "地址不合法" };
+    }
+    return probeStream(url);
   });
 }

@@ -92,6 +92,7 @@ const provider = {
   caps: () => ipcRenderer.invoke("provider:caps"),
   call: (id: string, method: string, args?: unknown[]) =>
     ipcRenderer.invoke("provider:call", { provider: id, method, args }),
+  probe: (url: string) => ipcRenderer.invoke("provider:probe", url),
 };
 
 /** 托盘与任务栏缩略图：主进程发播放命令，渲染层执行并把播放状态回推。 */

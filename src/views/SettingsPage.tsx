@@ -16,6 +16,15 @@ function urlFor(id: string) {
   return window.aurora?.wallpaper.urlFor(id) ?? "";
 }
 
+/** 与主进程 electron/settings.ts 的 ZOOM_LEVELS 一致。 */
+const ZOOM_LEVELS = [
+  { value: 0.8, label: "80%" },
+  { value: 0.9, label: "90%" },
+  { value: 1, label: "100%" },
+  { value: 1.1, label: "110%" },
+  { value: 1.2, label: "120%" },
+  { value: 1.3, label: "130%" },
+];
 const KIND_TAG: Record<string, string> = { scene: "场景", video: "视频", web: "网页" };
 
 function WallpaperTile({ item, active, onClick }: { item: WallpaperItem; active: boolean; onClick: () => void }) {
@@ -286,14 +295,39 @@ function Playback() {
         </div>
 
         <div className="switch-row">
-          <span className="switch-label">切歌淡入淡出</span>
+          <span className="switch-label">连播时淡入淡出</span>
           <button
             className={"switch" + (value.crossfade ? " on" : "")}
             onClick={() => void patch({ crossfade: !value.crossfade })}
-            aria-label="切歌淡入淡出"
+            aria-label="连播时淡入淡出"
           >
             <span className="switch-knob" />
           </button>
+        </div>
+
+        <div className="switch-row">
+          <span className="switch-label">播放时阻止系统睡眠</span>
+          <button
+            className={"switch" + (value.preventSleepWhilePlaying ? " on" : "")}
+            onClick={() => void patch({ preventSleepWhilePlaying: !value.preventSleepWhilePlaying })}
+            aria-label="播放时阻止系统睡眠"
+          >
+            <span className="switch-knob" />
+          </button>
+        </div>
+
+        <div className="panel-title">界面</div>
+        <div className="seg">
+          {ZOOM_LEVELS.map((item) => (
+            <button
+              key={item.value}
+              className={"seg-btn" + (value.zoomFactor === item.value ? " on" : "")}
+              onClick={() => void patch({ zoomFactor: item.value })}
+              aria-label={"界面缩放 " + item.label}
+            >
+              {item.label}
+            </button>
+          ))}
         </div>
 
         <label className="slider-row">
