@@ -41,6 +41,7 @@ Aurora 是本地运行的 Windows 桌面播放器，没有服务端。本文说�
 
 - **安装包未做代码签名。** 首次运行会触发 SmartScreen，选择「更多信息」再选「仍要运行」即可。请只从本仓库 Releases 页下载；来源不明的 `Aurora-*-Setup.exe` 一律按不可信处理。
 - **在线接口为第三方逆向实现。** 登录凭据会由本应用转发至对应平台，存在被风控识别的可能。这是该类接口固有的风险，不属于本项目的代码安全边界。
+- **`vendor/KuGouMusicApi` 内含酷狗客户端自带的微信常量。** 其中的 `wx_appid`、`wx_lite_appid`、`wx_secret`、`wx_lite_secret` 来自该逆向项目的上游公开仓库，是酷狗音乐用于微信扫码登录的客户端标识，不是本项目或仓库所有者的凭据，也无从由本仓库吊销或轮换。GitHub 的 secret scanning 会对前两个 AppID 报警，已在 Security → Secret scanning 中按「不会修复」记录。这些值会随发行包一起分发，属既定的功能依赖。
 - **`safeStorage` 的边界是当前 Windows 用户。** 以同一账号运行的其他进程可以解密本应用的凭据。能以此身份执行代码的攻击者不在防护范围内。
 - **第三方依赖的开发期漏洞。** `devDependencies` 中出现的漏洞不会进入发行产物，但仍会跟踪并按可行版本升级。其中 `glob@7.2.3`（经 `electron-winstaller` → `temp` → `rimraf@2` 引入）目前没有可走的自动修复路径：`rimraf@2` 只接受回调式 API，而 `glob@14` 只提供 Promise 接口，强行覆盖会直接打断打包；Dependabot 对该条同样返回 `fix_available: false` 并以 `rimraf` 为阻塞项。这条链只在 Squirrel.Windows 目标下执行，本项目只产出 NSIS 安装包，因此保留并在 Dependabot 配置中忽略该版本区间。
 
