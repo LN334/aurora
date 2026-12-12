@@ -40,6 +40,14 @@
     "qishui-music-api": "^0.2.2",
     "webwallgl": "^3.1.1"
   },
+  "overrides": {
+    "tar": "^8.1.7",
+    "basic-ftp": "^6.2.6",
+    "@electron/asar": "^4.3.4",
+    "app-builder-lib": {
+      "minimatch": "^11.0.12"
+    }
+  },
   "build": {
     "appId": "com.aurora.player",
     "productName": "Aurora",
