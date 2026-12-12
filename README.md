@@ -7,6 +7,7 @@
 <p align="center">
   <a href="https://github.com/LN334/aurora/releases/latest"><img alt="版本" src="https://img.shields.io/github/v/release/LN334/aurora?label=%E7%89%88%E6%9C%AC&color=36aef3"></a>
   <img alt="平台" src="https://img.shields.io/badge/%E5%B9%B3%E5%8F%B0-Windows%2010%20%2F%2011-2ad9c8">
+  <a href="https://github.com/LN334/aurora/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/LN334/aurora/ci.yml?label=CI&color=36aef3"></a>
   <a href="LICENSE"><img alt="许可" src="https://img.shields.io/github/license/LN334/aurora?label=%E8%AE%B8%E5%8F%AF&color=8f5cf0"></a>
   <a href="https://github.com/LN334/aurora/releases"><img alt="下载" src="https://img.shields.io/github/downloads/LN334/aurora/total?label=%E4%B8%8B%E8%BD%BD&color=d9524e"></a>
 </p>

@@ -7,6 +7,7 @@
 <p align="center">
   <a href="https://github.com/LN334/aurora/releases/latest"><img alt="release" src="https://img.shields.io/github/v/release/LN334/aurora?color=36aef3"></a>
   <img alt="platform" src="https://img.shields.io/badge/platform-Windows%2010%20%2F%2011-2ad9c8">
+  <a href="https://github.com/LN334/aurora/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/LN334/aurora/ci.yml?label=CI&color=36aef3"></a>
   <a href="LICENSE"><img alt="license" src="https://img.shields.io/github/license/LN334/aurora?color=8f5cf0"></a>
 </p>
 
