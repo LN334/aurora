@@ -94,10 +94,11 @@
       "artifactName": "${productName}-${version}-Setup.${ext}"
     },
     "nsis": {
+      "include": "build/installer-custom.nsh",
       "oneClick": false,
       "perMachine": false,
       "allowToChangeInstallationDirectory": true,
-      "createDesktopShortcut": true,
+      "createDesktopShortcut": false,
       "createStartMenuShortcut": true,
       "shortcutName": "Aurora",
       "installerIcon": "build/icon.ico",
