@@ -10,8 +10,9 @@ module.exports = async function afterPack(context) {
   const src = path.join(context.packager.projectDir, "vendor", "KuGouMusicApi", "node_modules");
   const dest = path.join(context.appOutDir, "resources", "KuGouMusicApi", "node_modules");
   if (!fs.existsSync(src)) {
-    console.warn("[after-pack] 找不到 vendor/KuGouMusicApi/node_modules，跳过");
-    return;
+    throw new Error(
+      "[after-pack] 找不到 vendor/KuGouMusicApi/node_modules，安装包会缺酷狗接口服务的依赖；先跑 npm run vendor:deps",
+    );
   }
   fs.cpSync(src, dest, { recursive: true, force: true });
   const count = fs.readdirSync(dest).length;
