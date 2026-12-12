@@ -293,7 +293,7 @@ async function call(
 ): Promise<UpstreamResult> {
   // 动态 import：这个模块同时被 `node --test` 当 TypeScript 直接加载（见文件头），
   // 静态 import 一个依赖 electron 的模块会让那些纯函数测试起不来。
-  const { ensureServer } = await import('./local-server')
+  const { ensureServer } = await import('./local-server.js')
   const base = await ensureServer()
   if (!base) return { status: 0, body: { error: 'qq upstream not running' } }
 
