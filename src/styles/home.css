@@ -252,8 +252,9 @@
 .quick {
   display: flex;
   align-items: center;
-  gap: 11px;
-  padding: 11px 12px;
+  /* 内距压紧 2px：1040 宽的窗口下每张卡刚好差 1px 就放不下「我喜欢的音乐」。 */
+  gap: 10px;
+  padding: 11px 10px;
   border: 1px solid var(--line);
   border-radius: var(--radius);
   background: var(--bg-1);
@@ -322,8 +323,22 @@
 }
 
 .quick-meta { display: grid; min-width: 0; flex: 1; }
-.quick-title { font-size: 13px; font-weight: 560; color: var(--text); }
-.quick-sub { font-size: 11.5px; color: var(--text-3); }
+/* 一行到底：界面缩放调大或窗口收窄时，「我喜欢的音乐」不该拆成两行把卡片撑高。 */
+.quick-title {
+  font-size: 13px;
+  font-weight: 560;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.quick-sub {
+  font-size: 11.5px;
+  color: var(--text-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 
 /* ── 横排 ─────────────────────────────── */
 .shelf { margin-top: 32px; }
@@ -442,3 +457,74 @@
 .cover-badges img { display: block; object-fit: contain; }
 
 .quick-row[data-count="3"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+/* 窗口收窄、或界面缩放到 110% 以上时，四张卡并排只剩 ~44px 留给标题，
+   「我喜欢的音乐」必然被切成省略号。掉成两列，标题副标题都完整。 */
+@media (max-width: 1000px) {
+  .quick-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .quick-row[data-count="3"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+
+/* ── 加载骨架 ──────────────────────────────
+ * 首页四块异步内容各自回来。骨架沿用真实卡片那套尺寸规则
+ * （卡片封面是 aspect-ratio: 1、行高 56px），替换那一下高度不变，页面不跳。
+ */
+.sk {
+  display: block;
+  border-radius: 8px;
+  background: linear-gradient(100deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0.1) 46%, rgba(255, 255, 255, 0.045));
+  background-size: 220% 100%;
+  animation: sk-sweep 1.5s linear infinite;
+}
+
+@keyframes sk-sweep {
+  from { background-position: 140% 0; }
+  to { background-position: -140% 0; }
+}
+
+.hero.is-skeleton {
+  /* 真实 hero 在 1600 宽下是 247；骨架直接钉住这个高度，别让封面墙的宽高比去算 */
+  height: 247px;
+}
+
+.hero.is-skeleton .hero-copy {
+  display: grid;
+  align-content: center;
+  gap: 10px;
+  flex: 1;
+}
+
+.hero.is-skeleton .sk-kicker { width: 62px; height: 10px; }
+.hero.is-skeleton .sk-title { width: 132px; height: 30px; }
+.hero.is-skeleton .sk-sub { width: 168px; height: 12px; }
+.hero.is-skeleton .sk-btn { width: 88px; height: 34px; border-radius: 999px; margin-top: 6px; }
+.hero.is-skeleton .hero-wall { width: 56%; height: 215px; border-radius: 16px; flex: none; }
+
+.card.is-skeleton { pointer-events: none; }
+.card.is-skeleton .card-cover { width: 100%; aspect-ratio: 1; border-radius: 10px; }
+.card.is-skeleton .sk-line { height: 12px; width: 78%; margin-top: 10px; }
+.card.is-skeleton .sk-line.short { width: 46%; margin-top: 6px; }
+
+.alb-tile.is-skeleton { pointer-events: none; }
+.alb-tile.is-skeleton .sk-cover { width: 132px; height: 132px; border-radius: 9px; }
+.alb-tile.is-skeleton .sk-line { height: 12px; width: 112px; margin-top: 9px; }
+.alb-tile.is-skeleton .sk-line.short { width: 72px; margin-top: 6px; }
+
+.track-sk-row {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) 54px;
+  align-items: center;
+  gap: 14px;
+  height: 56px;
+  padding: 0 14px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.035);
+}
+
+.track-sk-row:last-child { border-bottom: 0; }
+.track-sk-row .sk-cover { width: 34px; height: 34px; border-radius: 7px; }
+.track-sk-row .sk-line { height: 12px; width: 52%; }
+.track-sk-row .sk-line.short { width: 32%; justify-self: end; }
+
+/* 补位格：行数钉死，卡片数少的这一回也不会让整块缩水 */
+.card-pad { visibility: hidden; pointer-events: none; }

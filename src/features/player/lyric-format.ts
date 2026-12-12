@@ -202,6 +202,15 @@ function translationMap(extras: (string | null | undefined)[]): Map<number, stri
   return out;
 }
 
+/**
+ * 行命中容差。
+ *
+ * seek 之后音频位置常落在目标时间之前一点（浏览器把 currentTime 对齐到解码
+ * 帧，元数据时长与实际时长也差几毫秒），差这一点就会判成上一句——点哪句亮上
+ * 一句，整叠也跟着停错一行。80ms 是「听不出来、但足够覆盖一次 seek」的量。
+ */
+const HIT_EPS = 0.08;
+
 /** 单字点亮进度：已唱 1，未唱 0，正在唱按字内比例。 */
 export function wordProgress(word: LyricWord, pos: number): number {
   if (pos <= word.t) return 0;
@@ -222,7 +231,7 @@ export function locateLine(
   if (lines.length === 0) return { index: -1, sweep: 0 };
   let index = -1;
   for (let i = 0; i < lines.length; i += 1) {
-    if (lines[i].t <= pos) index = i;
+    if (lines[i].t <= pos + HIT_EPS) index = i;
     else break;
   }
   if (index < 0) return { index: 0, sweep: 0 };

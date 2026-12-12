@@ -179,6 +179,10 @@ function PageStage({ stageKey, motion, children }: { stageKey: string; motion: b
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
+    /* 换页先把列表滚回顶部：.main 是同一个滚动容器，内容换了滚动位置却还留在半路，
+       切过去会直接落在新页的中段（内容短的话被夹到末尾），看着像页面没加载好。 */
+    const scroller = el.closest(".main");
+    if (scroller) scroller.scrollTop = 0;
     if (!motion) {
       el.style.transition = "none";
       el.style.opacity = "1";

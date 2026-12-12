@@ -3,7 +3,7 @@ import { SOURCE_LABEL, type Track } from "../library/model";
 import { loadLikes, loadLast, loadRecent, pushRecent, saveLikes } from "./persist";
 import { syncLike } from "../library/likeSync";
 import { usePlatformLikes } from "../library/likes";
-import { nextRate } from "./engine";
+import { loadTrack, nextRate } from "./engine";
 import { fetchRoam } from "./roam";
 
 /** 一条提示：一句话，可带一个动作。文案走书面语，不写口语与解释性长句。 */
@@ -90,6 +90,8 @@ type PlayerStore = {
   quality: string | null;
   /** 这一档是从哪家取到的；播放条据此只列那家支持的档位。 */
   qualityProvider: string | null;
+  /** 上游只给了试听片段（没买/没登录）。换曲时一律先清掉。 */
+  trial: boolean;
   repeat: RepeatMode;
   muted: boolean;
   /** 我喜欢的。本地先存着，登录后再同步到上游。 */
@@ -98,6 +100,19 @@ type PlayerStore = {
   recent: Track[];
   /** 这一轮漫游里点过不喜欢的，不再放。 */
   banned: string[];
+  /** 连续几首取不到可播的音源。到了上限就停，别一首接一首偷偷跳过。 */
+  badStreak: number;
+  /**
+   * 正在取流（问地址 + 探针）。
+   *
+   * 点一首歌到出声之间可能隔几秒：没有这个标志，界面看上去就是「点了没反应」。
+   */
+  loading: boolean;
+  /**
+   * 正在缓冲：声音断了、界面却还写着「正在播放」，用户会以为播放器坏了。
+   * 只在真的断流一小会儿之后才置真；起播阶段的取流由 loading 负责。
+   */
+  buffering: boolean;
   /** 一次性提示（取流失败、需要登录之类），几秒后自动清掉。 */
   notice: NoticeInfo | null;
   /** 界面发起的跳转（比例 0~1），useAudioSync 消费后清零。 */
@@ -110,6 +125,8 @@ type PlayerStore = {
   setRoam: (on: boolean) => void;
   playTrack: (track: Track, list?: Track[]) => void;
   playQueue: (list: Track[], index: number) => void;
+  /** 清空队列。正在放的那首一起停掉，播放条回到空态。 */
+  clearQueue: () => void;
   setProgress: (p: number) => void;
   setNotice: (notice: NoticeInfo | null) => void;
   seek: (ratio: number) => void;
@@ -117,6 +134,16 @@ type PlayerStore = {
   toggleShuffle: () => void;
   cycleRate: () => void;
   setQuality: (level: string | null, provider?: string) => void;
+  setTrial: (trial: boolean) => void;
+  /**
+   * 当前这首放不出来（error 事件或播放器没起来）。
+   * 连跳一首算运气差，连续两首就停下来说清楚，别像旧版那样闷头跳六首。
+   */
+  markBadTrack: (reason: string) => void;
+  /** 取到可播音源后清零，免得历史失败把后面的歌也拖进「连续失败」。 */
+  clearBadStreak: () => void;
+  setLoading: (loading: boolean) => void;
+  setBuffering: (buffering: boolean) => void;
   cycleRepeat: () => void;
   /** 四态播放模式的一颗键：顺序 → 列表循环 → 单曲循环 → 随机。 */
   cycleMode: () => void;
@@ -150,11 +177,15 @@ export const usePlayer = create<PlayerStore>((set, get) => ({
   rate: 1,
   quality: null,
   qualityProvider: null,
+  trial: false,
   repeat: "all",
   muted: false,
   likes: likes0,
   recent: recent0,
   banned: [],
+  badStreak: 0,
+  loading: false,
+  buffering: false,
   seekTo: null,
   notice: null,
 
@@ -167,7 +198,7 @@ export const usePlayer = create<PlayerStore>((set, get) => ({
       if (s.queue.length === 0) return {};
       const idx = s.shuffle ? randomOther(s.queue.length, s.index) : (s.index + 1) % s.queue.length;
       const track = s.queue[idx];
-      return { index: idx, track, progress: 0, seekTo: 0, recent: pushRecent(track) };
+      return { index: idx, track, progress: 0, seekTo: 0, trial: false, recent: pushRecent(track) };
     });
     maybeExtendRoam();
   },
@@ -179,7 +210,7 @@ export const usePlayer = create<PlayerStore>((set, get) => ({
         ? randomOther(s.queue.length, s.index)
         : (s.index - 1 + s.queue.length) % s.queue.length;
       const track = s.queue[idx];
-      return { index: idx, track, progress: 0, seekTo: 0, recent: pushRecent(track) };
+      return { index: idx, track, progress: 0, seekTo: 0, trial: false, recent: pushRecent(track) };
     }),
 
   setProgress: (p) => set({ progress: p }),
@@ -192,6 +223,28 @@ export const usePlayer = create<PlayerStore>((set, get) => ({
 
   setQuality: (level, provider) =>
     set(provider ? { quality: level, qualityProvider: provider } : { quality: level }),
+
+  setTrial: (trial) => set({ trial }),
+  setLoading: (loading) => set({ loading }),
+  setBuffering: (buffering) => set({ buffering }),
+
+  markBadTrack: (reason) => {
+    const s = get();
+    const streak = s.badStreak + 1;
+    if (streak >= 2 || s.queue.length <= 1) {
+      /* 停下来的时候必须留一条出路：网络抖一下不该逼用户重新点一遍。 */
+      set({
+        badStreak: 0,
+        playing: false,
+        notice: { text: reason, tone: "warn", action: { label: "重试", onClick: () => void loadTrack(get().track) } },
+      });
+      return;
+    }
+    set({ badStreak: streak, notice: { text: "这首歌放不出来，已跳到下一首", tone: "warn" } });
+    get().next();
+  },
+
+  clearBadStreak: () => set({ badStreak: 0 }),
 
   cycleRepeat: () =>
     set((s) => ({ repeat: s.repeat === "all" ? "one" : s.repeat === "one" ? "off" : "all" })),
@@ -216,14 +269,14 @@ export const usePlayer = create<PlayerStore>((set, get) => ({
       /* 不循环、不随机、已经是最后一首：放完就停，别偷偷从头再来。 */
       /* 单曲循环：回到开头重放这一首。 */
       if (s.repeat === "one" && !s.shuffle) {
-        return { progress: 0, seekTo: 0 };
+        return { progress: 0, seekTo: 0, trial: false };
       }
       if (s.repeat === "off" && !s.shuffle && s.index >= s.queue.length - 1) {
-        return { playing: false, progress: 1 };
+        return { playing: false, progress: 1, trial: false };
       }
       const idx = s.shuffle ? randomOther(s.queue.length, s.index) : (s.index + 1) % s.queue.length;
       const track = s.queue[idx];
-      return { index: idx, track, progress: 0, seekTo: 0, recent: pushRecent(track) };
+      return { index: idx, track, progress: 0, seekTo: 0, trial: false, recent: pushRecent(track) };
     });
     maybeExtendRoam();
   },
@@ -240,16 +293,23 @@ export const usePlayer = create<PlayerStore>((set, get) => ({
         playing: true,
         progress: 0,
         seekTo: 0,
+        trial: false,
         roaming: false,
         recent: pushRecent(track),
       };
     }),
 
   playQueue: (list, index) =>
-    set(() => {
+    set((s) => {
       if (list.length === 0) return {};
       const idx = Math.min(Math.max(0, index), list.length - 1);
       const track = list[idx];
+      /*
+       * 漫游中点队列里的另一首，是「换一首」不是「退出漫游」——
+       * 队列就是漫游流本身，退出去等于把用户刚挑的那首又扔回普通播放。
+       * 从别处（最近播放、搜索、歌单）点进来的歌仍算离开漫游。
+       */
+      const keepRoam = s.roaming && list === s.queue;
       return {
         queue: list,
         index: idx,
@@ -257,10 +317,22 @@ export const usePlayer = create<PlayerStore>((set, get) => ({
         playing: true,
         progress: 0,
         seekTo: 0,
-        roaming: false,
+        trial: false,
+        roaming: keepRoam,
         recent: pushRecent(track),
       };
     }),
+
+  clearQueue: () =>
+    set(() => ({
+      queue: [],
+      index: 0,
+      track: EMPTY_TRACK,
+      playing: false,
+      progress: 0,
+      seekTo: 0,
+      roaming: false,
+    })),
 
   setRoam: (on) => {
     if (!on) {
@@ -334,7 +406,7 @@ export const usePlayer = create<PlayerStore>((set, get) => ({
       const rest = s.queue.filter((t) => !banned.includes(t.id));
       if (rest.length === 0) return { banned };
       const idx = randomOther(rest.length, -1);
-      return { banned, queue: rest, index: idx, track: rest[idx], progress: 0, seekTo: 0 };
+      return { banned, queue: rest, index: idx, track: rest[idx], progress: 0, seekTo: 0, trial: false };
     }),
 }));
 

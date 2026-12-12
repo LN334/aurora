@@ -90,6 +90,39 @@ export function usableTiers(
   return tiersOf(provider).filter((tier) => NEED_RANK[tier.requires] <= rank);
 }
 
+/**
+ * 上游档位键 → 界面文案。表里没有的原样显示。
+ *
+ * 播放条与正在播放页共用这一份：以前两处各抄一张表，加了新档位只改一处，
+ * 另一处就原样印英文键。
+ *
+ * `缓存` 不是上游的键——各家 provider 命中本机缓存时用它说明「这段是从盘上读的」，
+ * 不翻译的话播放条会直接印出「缓存」两个字。
+ */
+export const QUALITY_LABEL: Record<string, string> = {
+  standard: "标准",
+  higher: "较高",
+  exhigh: "极高",
+  lossless: "无损",
+  hires: "Hi-Res",
+  jyeffect: "环绕",
+  sky: "沉浸",
+  jymaster: "母带",
+  master: "母带",
+  high: "高",
+  缓存: "本地缓存",
+};
+
+export function qualityLabel(level: string | null | undefined): string {
+  if (!level) return "";
+  return QUALITY_LABEL[level] ?? level;
+}
+
+/** 播的是本机文件（下载过或命中了缓存）：不参与换档，换档等于绕过缓存重取。 */
+export function isLocalQuality(level: string | null | undefined): boolean {
+  return level === "本地" || level === "缓存";
+}
+
 /** 这家这一轮该高亮哪一档：自己的选择 → 全局默认 → 该平台默认档。 */
 export function targetOf(
   byProvider: Record<string, string> | undefined,

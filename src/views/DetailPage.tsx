@@ -11,6 +11,7 @@ import { Icon } from "../ui/Icon";
 import { DetailHeader } from "../ui/DetailHeader";
 
 import { TrackList } from "../ui/TrackList";
+import { TrackSkeleton } from "../ui/TrackSkeleton";
 
 type AlbumData = { album: Album; tracks: ProviderTrack[] };
 type ArtistData = { artist: Artist; tracks: ProviderTrack[]; albums: Album[] };
@@ -464,7 +465,8 @@ export function DetailPage({ detail }: { detail: DetailRef }) {
         ‹ 返回
       </button>
 
-      {pending ? <p className="detail-hint">加载中</p> : null}
+      {/* 曲目大多几十上百条，等的时候先按行高占上几行，回来时版面不跳。 */}
+      {pending ? <TrackSkeleton rows={8} /> : null}
       {error ? (
         <div className="detail-empty">
           <div className="detail-empty-title">{detail.name || "内容获取失败"}</div>

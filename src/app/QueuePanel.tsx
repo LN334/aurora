@@ -12,6 +12,7 @@ export function QueuePanel({ onClose }: { onClose: () => void }) {
   const queue = usePlayer((s) => s.queue);
   const index = usePlayer((s) => s.index);
   const playQueue = usePlayer((s) => s.playQueue);
+  const clearQueue = usePlayer((s) => s.clearQueue);
 
   return (
     <>
@@ -20,12 +21,18 @@ export function QueuePanel({ onClose }: { onClose: () => void }) {
         <div className="queue-head">
           <span className="queue-title">播放队列</span>
           <span className="queue-count tnum">{queue.length}</span>
+          {queue.length > 0 && (
+            <button className="queue-clear" onClick={clearQueue}>
+              清空
+            </button>
+          )}
           <button className="icon-btn queue-close" aria-label="关闭队列" onClick={onClose}>
             <Icon name="close" size={14} />
           </button>
         </div>
 
         <div className="queue-list">
+          {queue.length === 0 && <p className="queue-empty">队列是空的</p>}
           {queue.map((t, i) => (
             <button
               key={t.id + i}

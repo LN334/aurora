@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type RefObject } from "react";
 import { Cover, coverHue } from "../ui/Cover";
 import { DiscWall } from "../ui/DiscWall";
 import { TrackList } from "../ui/TrackList";
+import { TrackSkeleton } from "../ui/TrackSkeleton";
 import { Icon, type IconName } from "../ui/Icon";
 import { sizedCover } from "../ui/coverUrl";
 
@@ -139,6 +140,7 @@ function Shelf({
   shuffle = false,
   moreTag,
   onMore,
+  padTo = 0,
 }: {
   title: string;
   items: Card[];
@@ -146,6 +148,11 @@ function Shelf({
   /* 调试截图要点到具体那一个「换一批」，页面里有好几个 .shelf-more。 */
   moreTag?: string;
   onMore: () => void;
+  /*
+   * 补到几格。平台一回多一回少，卡片数一变整块高度就跟着变，
+   * 下面的内容会往上顶一截。这里用看不见的占位格把行数钉住。
+   */
+  padTo?: number;
 }) {
   return (
     <section className="shelf">
@@ -176,6 +183,76 @@ function Shelf({
             <div className="card-title">{it.title}</div>
             <div className="card-sub">{it.sub}</div>
           </article>
+        ))}
+        {Array.from({ length: Math.max(0, padTo - items.length) }, (_, i) => (
+          <div className="card card-pad" key={"pad-" + i} aria-hidden="true">
+            <div className="card-cover" />
+            <div className="card-title">…</div>
+            <div className="card-sub">…</div>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+/* ── 加载骨架 ──────────────────────────────
+ * 四块内容各自异步回来，谁没到就给谁摆一副同尺寸的空壳：
+ * 卡片沿用 .card 那套（封面 aspect-ratio: 1），列表沿用 56px 行高，
+ * 所以内容落地时是原地替换，页面高度不变。
+ */
+function HeroSkeleton() {
+  return (
+    <section className="hero is-skeleton" aria-hidden="true">
+      <div className="hero-copy">
+        <span className="sk sk-kicker" />
+        <span className="sk sk-title" />
+        <span className="sk sk-sub" />
+        <span className="sk sk-btn" />
+      </div>
+      <div className="hero-wall sk" />
+    </section>
+  );
+}
+
+function CardSkeleton({ count = 6 }: { count?: number }) {
+  return (
+    <div className="shelf-row" aria-hidden="true">
+      {Array.from({ length: count }, (_, i) => (
+        <div className="card is-skeleton" key={i}>
+          <div className="card-cover sk" />
+          <span className="sk sk-line" />
+          <span className="sk sk-line short" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function ShelfSkeleton({ title, count = 6 }: { title: string; count?: number }) {
+  return (
+    <section className="shelf is-skeleton" aria-hidden="true">
+      <div className="shelf-head">
+        <h2>{title}</h2>
+      </div>
+      <CardSkeleton count={count} />
+    </section>
+  );
+}
+
+function AlbumSkeleton() {
+  return (
+    <section className="shelf is-skeleton" aria-hidden="true">
+      <div className="shelf-head">
+        <h2>推荐专辑</h2>
+      </div>
+      <div className="alb-strip">
+        {Array.from({ length: 6 }, (_, i) => (
+          <div className="alb-tile is-skeleton" key={i}>
+            <span className="sk sk-cover" />
+            <span className="sk sk-line" />
+            <span className="sk sk-line short" />
+          </div>
         ))}
       </div>
     </section>
@@ -221,7 +298,8 @@ export function HomePage() {
 
   const setView = useView((s) => s.setView);
   const openDetail = useView((s) => s.openDetail);
-  const playTrack = usePlayer((s) => s.playTrack);
+  /* 点「播放」放的是整批：只把一首塞进队列，上一首/下一首就没得可切了 */
+  const playQueue = usePlayer((s) => s.playQueue);
   const recentList = usePlayer((s) => s.recent);
   const enabledPlatforms = useSettings((s) => s.value.enabledProviders);
 
@@ -261,9 +339,13 @@ export function HomePage() {
   }, [playlists]);
   const myPlaylists = useCatalog((s) => s.myPlaylists);
   const newAlbums = useCatalog((s) => s.newAlbums);
+  /* 目录首次读取什么时候算完：决定骨架要不要继续摆着 */
+  const catalogReady = useCatalog((s) => s.ready);
+  /* 新碟上架比首屏晚一轮回来，专辑骨架要等它：否则区块会先消失再长出来 */
+  const detailReady = useCatalog((s) => s.detailReady);
   const collected = useCollectedAlbums();
   /* 新歌也留三页池子：一页 12 首，换一批往后挪一页 */
-  const { songs: fresh } = useDiscover("newsongs", 36);
+  const { songs: fresh, loading: freshLoading } = useDiscover("newsongs", 36);
 
   /* 专辑与最近新歌都按 12 一页翻，起始页同样由 seed 决定 */
   const [albPage, setAlbPage] = useState(0);
@@ -285,6 +367,8 @@ export function HomePage() {
   /* 今日推荐取当日第一张推荐歌单的曲目：匿名也能拿到，且封面是真图 */
   const [daily, setDaily] = useState<Track[]>([]);
   const [dailyName, setDailyName] = useState("");
+  /* 每日推荐这一路不管成没成，第一次返回后就别再摆骨架了 */
+  const [dailySettled, setDailySettled] = useState(false);
   /* 今日推荐也要换：从推荐歌单池里按进页次数挑一张当底，未登录时这一张就是整屏来源 */
   const topPlaylist = playlists.length > 0 ? playlists[seed % playlists.length] : undefined;
   useEffect(() => {
@@ -295,16 +379,23 @@ export function HomePage() {
     /* 上游偶发 502 / 超时：重试两次再算了，不然首页会一直显示兜底的「最近上新」 */
     const load = async (attempt: number) => {
       const api = window.aurora?.provider;
-      if (!api) return;
+      if (!api) {
+        setDailySettled(true);
+        return;
+      }
       /* 登录后先要当日推荐；未登录时上游给空数组，退回第一张推荐歌单的曲目 */
       const recRes = await api.call<ProviderTrack[]>("netease", "dailyRecommend", []);
       if (!alive) return;
       if (recRes.ok && recRes.data.length > 0) {
         setDaily(recRes.data.map(trackFromProvider).slice(0, 30));
         setDailyName("每日推荐");
+        setDailySettled(true);
         return;
       }
-      if (!topId) return;
+      if (!topId) {
+        setDailySettled(true);
+        return;
+      }
       const res = await api.call<{ playlist: { name: string }; tracks: ProviderTrack[] }>(
         "netease",
         "playlist",
@@ -313,12 +404,17 @@ export function HomePage() {
       if (!alive) return;
       if (!res.ok) {
         if (attempt < 2) timer = window.setTimeout(() => void load(attempt + 1), 900);
+        else setDailySettled(true);
         return;
       }
       const list = res.data.tracks.map(trackFromProvider).slice(0, 30);
-      if (list.length === 0) return;
+      if (list.length === 0) {
+        setDailySettled(true);
+        return;
+      }
       setDaily(list);
       setDailyName(res.data.playlist?.name ?? topPlaylist?.name ?? "");
+      setDailySettled(true);
     };
 
     void load(0);
@@ -400,7 +496,7 @@ export function HomePage() {
       <div className="page-kicker">Aurora / Today</div>
       <h1 className="page-title">{greeting()}</h1>
 
-      {daily.length > 0 && (
+      {daily.length > 0 ? (
         <section className="hero">
         <div className="hero-copy">
           <div className="hero-kicker">每日推荐</div>
@@ -414,7 +510,7 @@ export function HomePage() {
             <button
               className="hero-play"
               onClick={() => {
-                if (wall[0]) playTrack(wall[0]);
+                if (wall.length > 0) playQueue(wall, 0);
               }}
             >
               <Icon name="play" size={15} style={{ marginLeft: 2 }} />
@@ -425,10 +521,12 @@ export function HomePage() {
           <DiscWall
             tiles={dailyTiles}
             onPlay={(i) => {
-              if (wall[i]) playTrack(wall[i]);
+              if (wall.length > 0) playQueue(wall, i);
             }}
           />
         </section>
+      ) : dailySettled ? null : (
+        <HeroSkeleton />
       )}
 
       <section className="quick-row" data-count={quick.length}>
@@ -455,7 +553,7 @@ export function HomePage() {
         ))}
       </section>
 
-      {plList.length > 0 && (
+      {plList.length > 0 ? (
         <Shelf
           title="推荐歌单"
           items={plList.map((p) => ({
@@ -469,10 +567,13 @@ export function HomePage() {
           shuffle
           moreTag="playlists"
           onMore={turnPlaylists}
+          padTo={18}
         />
+      ) : catalogReady ? null : (
+        <ShelfSkeleton title="推荐歌单" count={18} />
       )}
 
-      {newAlbums.length > 0 && (
+      {newAlbums.length > 0 ? (
         <AlbumStrip
           items={albList.map((a) => ({
             id: a.id,
@@ -484,9 +585,11 @@ export function HomePage() {
           }))}
           onMore={() => setAlbPage(albPage + 1)}
         />
+      ) : detailReady ? null : (
+        <AlbumSkeleton />
       )}
 
-      {fresh.length > 0 && (
+      {fresh.length > 0 ? (
         <section className="shelf">
           <div className="shelf-head">
             <h2 className="shelf-title">最近新歌</h2>
@@ -498,9 +601,23 @@ export function HomePage() {
               换一批
             </button>
           </div>
-          <TrackList tracks={freshList} onPlay={playTrack} onOpen={openDetail} />
+          <TrackList
+            tracks={freshList}
+            onPlay={(t) => {
+              const i = freshList.findIndex((x) => x.id === t.id);
+              playQueue(freshList, i < 0 ? 0 : i);
+            }}
+            onOpen={openDetail}
+          />
         </section>
-      )}
+      ) : freshLoading ? (
+        <section className="shelf is-skeleton" aria-hidden="true">
+          <div className="shelf-head">
+            <h2 className="shelf-title">最近新歌</h2>
+          </div>
+          <TrackSkeleton rows={12} />
+        </section>
+      ) : null}
 
       {recentList.length > 0 ? (
         <Shelf
@@ -510,7 +627,10 @@ export function HomePage() {
             title: r.title,
             sub: r.artist,
             cover: r.cover,
-            onPlay: () => playTrack(r),
+            onPlay: () => {
+              const i = recentList.findIndex((x) => x.id === r.id);
+              playQueue(recentList, i < 0 ? 0 : i);
+            },
           }))}
           onMore={() => setView("recent")}
         />

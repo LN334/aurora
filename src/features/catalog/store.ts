@@ -71,6 +71,8 @@ async function gather(kind: DiscoverKind, limit: number, offset = 0) {
 type CatalogState = {
   ready: boolean;
   loading: boolean;
+  /** 首屏之外的几块（新碟上架、我的歌单/收藏/关注）补完了没有。 */
+  detailReady: boolean;
   error: string | null;
   playlists: Playlist[];
   myPlaylists: Playlist[];
@@ -94,6 +96,7 @@ let inflight: Promise<void> | null = null;
 export const useCatalog = create<CatalogState>((set, get) => ({
   ready: false,
   loading: false,
+  detailReady: false,
   error: null,
   playlists: [],
   myPlaylists: [],
@@ -169,6 +172,7 @@ export const useCatalog = create<CatalogState>((set, get) => ({
           artistsP,
         ]);
         set({
+          detailReady: true,
           myPlaylists: mergePlaylists(
             interleave(mine.map((m) => (m ?? []).map(playlistFromProvider))),
           ),
@@ -203,6 +207,7 @@ export const useCatalog = create<CatalogState>((set, get) => ({
       albums: [],
       artists: [],
       ready: false,
+      detailReady: false,
       error: null,
     });
     get().init();

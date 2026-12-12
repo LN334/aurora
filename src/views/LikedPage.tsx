@@ -1,6 +1,7 @@
 import { usePlatformLikes } from "../features/library/likes";
 import { useView } from "../app/view";
 import { TrackList } from "../ui/TrackList";
+import { TrackSkeleton } from "../ui/TrackSkeleton";
 
 /**
  * 喜欢页只放平台账号里的红心。
@@ -13,6 +14,16 @@ export function LikedPage() {
   const tracks = usePlatformLikes((s) => s.tracks);
   const loading = usePlatformLikes((s) => s.loading);
   const setView = useView((s) => s.setView);
+
+  /* 平台那边要把几百条红心排几家、翻几页才回来，慢的时候十几秒。
+     先按真实行高占上几行，别让这一页只挂一句「正在加载」。 */
+  if (tracks.length === 0 && loading) {
+    return (
+      <div className="page">
+        <TrackSkeleton rows={12} />
+      </div>
+    );
+  }
 
   if (tracks.length === 0) {
     return (

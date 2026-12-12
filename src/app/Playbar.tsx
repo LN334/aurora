@@ -3,7 +3,7 @@ import { Icon } from "../ui/Icon";
 import { Cover } from "../ui/Cover";
 import { modeOf, usePlayer, type PlayMode } from "../features/player/store";
 import { reloadStream } from "../features/player/engine";
-import { targetOf, usableTiers } from "../features/player/quality";
+import { isLocalQuality, qualityLabel, targetOf, usableTiers } from "../features/player/quality";
 import { useSettings } from "../features/settings/store";
 import { useAccounts } from "../features/account/useAccounts";
 import { SOURCE_LABEL, fmtDuration } from "../features/library/model";
@@ -12,20 +12,6 @@ import { useView } from "./view";
 import { QueuePanel } from "./QueuePanel";
 import { EqPanel } from "./EqPanel";
 import { useCommentPanel } from "./commentPanel";
-
-/** 上游给的档位是英文键，界面上说人话。表里没有的原样显示。 */
-const QUALITY_LABEL: Record<string, string> = {
-  standard: "标准",
-  higher: "较高",
-  exhigh: "极高",
-  lossless: "无损",
-  hires: "Hi-Res",
-  jyeffect: "环绕",
-  sky: "沉浸",
-  jymaster: "母带",
-  master: "母带",
-  high: "高",
-};
 
 const MODE_LABEL: Record<PlayMode, string> = {
   order: "顺序播放",
@@ -47,6 +33,10 @@ export function Playbar() {
   const roaming = usePlayer((s) => s.roaming);
   const progress = usePlayer((s) => s.progress);
   const quality = usePlayer((s) => s.quality);
+  const trial = usePlayer((s) => s.trial);
+  /* 取流要几秒：按钮上给个转圈，用户才知道点了在动。 */
+  /* 等取流和等缓冲对用户是一回事：按下去没动静。所以共用同一个环。 */
+  const loading = usePlayer((s) => s.loading || s.buffering);
   const toggle = usePlayer((s) => s.toggle);
   const next = usePlayer((s) => s.next);
   const prev = usePlayer((s) => s.prev);
@@ -97,6 +87,9 @@ export function Playbar() {
     volRef.current = volume;
   }, [volume]);
   const shown = scrub ?? progress;
+  /* 悬停在进度条上时给目标时间；拖动时沿用 scrub，两者只取一个。 */
+  const [hover, setHover] = useState<number | null>(null);
+  const preview = scrub ?? hover;
 
   const ratioAt = (el: HTMLElement, clientX: number) => {
     const r = el.getBoundingClientRect();
@@ -120,8 +113,9 @@ export function Playbar() {
           setScrub(ratioAt(e.currentTarget, e.clientX));
         }}
         onPointerMove={(e) => {
-          if (scrub === null) return;
-          setScrub(ratioAt(e.currentTarget, e.clientX));
+          const ratio = ratioAt(e.currentTarget, e.clientX);
+          setHover(ratio);
+          if (scrub !== null) setScrub(ratio);
         }}
         onPointerUp={(e) => {
           if (scrub === null) return;
@@ -129,11 +123,18 @@ export function Playbar() {
           setScrub(null);
         }}
         onPointerCancel={() => setScrub(null)}
+        onPointerLeave={() => setHover(null)}
       >
         <div className="track">
           <div className="track-fill" style={{ width: shown * 100 + "%" }} />
           <span className="track-dot" style={{ left: shown * 100 + "%" }} />
         </div>
+        {/* 条子只有 4px，看不出拖到哪；悬停与拖动都给个贴指针的时间。 */}
+        {preview !== null && track.duration > 0 && (
+          <span className="pb-tip" style={{ left: preview * 100 + "%" }}>
+            {fmtDuration(track.duration * preview)}
+          </span>
+        )}
       </div>
 
       <div className="now">
@@ -192,7 +193,12 @@ export function Playbar() {
             </button>
           </div>
 
-          <button className="play-btn" aria-label={playing ? "暂停" : "播放"} onClick={toggle}>
+          <button
+            className={"play-btn" + (loading ? " is-loading" : "")}
+            aria-label={playing ? "暂停" : "播放"}
+            aria-busy={loading}
+            onClick={toggle}
+          >
             <Icon name={playing ? "pause" : "play"} size={16} filled style={{ marginLeft: playing ? 0 : 2 }} />
           </button>
 
@@ -216,6 +222,11 @@ export function Playbar() {
       </div>
 
       <div className="tools">
+        {trial && (
+          <span className="pb-trial" title="这首只有试听片段（没购买或没登录）">
+            试听
+          </span>
+        )}
         {quality && (
           <span className="pb-quality-wrap">
             <button
@@ -225,7 +236,7 @@ export function Playbar() {
               title="切换音质"
               onClick={() => setQOpen((v) => !v)}
             >
-              {QUALITY_LABEL[quality] ?? quality}
+              {qualityLabel(quality)}
             </button>
             {qOpen && (
               <>
@@ -251,9 +262,9 @@ export function Playbar() {
                     </button>
                   ))}
                   <p className="q-foot">
-                    {quality === "本地"
+                    {isLocalQuality(quality)
                       ? "正在播放本地文件，切换后重新取流。"
-                      : "当前实际档位：" + (QUALITY_LABEL[quality] ?? quality)}
+                      : "当前实际档位：" + (qualityLabel(quality))}
                   </p>
                 </div>
               </>
