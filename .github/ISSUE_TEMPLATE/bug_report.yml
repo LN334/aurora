@@ -1,0 +1,65 @@
+name: 问题反馈
+description: 报告可复现的故障
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        先确认已经升级到[最新版本](https://github.com/LN334/aurora/releases/latest)，并读过 README 的「已知限制」。
+        安全问题请走[安全策略](https://github.com/LN334/aurora/security/policy)，不要发在这里。
+  - type: textarea
+    id: what
+    attributes:
+      label: 发生了什么
+      description: 实际现象与预期。涉及曲目时写出平台与曲名。
+      placeholder: 点开「我喜欢的音乐」后列表空白，其余页面正常。
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      description: 从启动到出现问题的最短路径。
+      placeholder: |
+        1. 启动并登录网易云
+        2. 侧栏点「我喜欢的音乐」
+        3. 列表空白
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: 版本
+      description: 设置在「关于」页可见，或看安装包文件名。
+      placeholder: 0.16.0
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: 所用平台
+      multiple: true
+      options:
+        - 本机文件夹
+        - 网易云音乐
+        - QQ 音乐
+        - 酷狗音乐
+        - 汽水音乐
+        - B 站
+    validations:
+      required: false
+  - type: textarea
+    id: log
+    attributes:
+      label: 诊断文本
+      description: 设置 → 关于 → 导出诊断，把内容贴在这里。导出不含登录凭据。
+      render: text
+    validations:
+      required: false
+  - type: textarea
+    id: extra
+    attributes:
+      label: 其他
+      description: 截图、录屏或其他线索。
+    validations:
+      required: false

@@ -3,6 +3,7 @@ dist/
 dist-electron/
 release*/
 dist-release/
+dist-*/
 *.log
 .DS_Store
 tsconfig.tsbuildinfo

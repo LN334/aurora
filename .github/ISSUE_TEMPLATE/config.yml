@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 安全漏洞
+    url: https://github.com/LN334/aurora/security/policy
+    about: 按安全策略私下报告，不要在公开 issue 中贴可利用细节。
+  - name: 下载最新版本
+    url: https://github.com/LN334/aurora/releases/latest
+    about: 安装、升级与已知限制。

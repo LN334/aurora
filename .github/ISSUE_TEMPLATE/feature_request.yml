@@ -1,0 +1,37 @@
+name: 功能建议
+description: 提出新的能力或改法
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: 要解决的问题
+      description: 说清现在的做法卡在哪里，而不是直接给方案。
+      placeholder: 想批量把某个歌单的歌加进另一个歌单，现在只能一首首右键。
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: 倾向的做法
+      description: 可选。界面上的入口、交互方式，或明确不做自动化。
+    validations:
+      required: false
+  - type: dropdown
+    id: scope
+    attributes:
+      label: 影响范围
+      options:
+        - 界面与交互
+        - 播放与音质
+        - 平台接入
+        - 本地曲库
+        - 其他
+    validations:
+      required: true
+  - type: textarea
+    id: extra
+    attributes:
+      label: 其他
+    validations:
+      required: false
