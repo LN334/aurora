@@ -1,0 +1,75 @@
+name: Release
+
+# 推 v* 标签即出包并发布。Release 正文取 CHANGELOG.md 里对应版本的段落，
+# 保证发布说明与变更记录是同一份内容。
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 要发布的标签，例如 v0.17.0
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.event.inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      # postinstall 会顺带补齐 vendor/KuGouMusicApi 的运行时依赖，打包要用
+      - name: 安装依赖
+        run: npm ci
+
+      - name: 核对标签与版本号
+        shell: bash
+        run: |
+          tag="${{ github.event.inputs.tag || github.ref_name }}"
+          version="$(node -p "require('./package.json').version")"
+          if [ "v$version" != "$tag" ]; then
+            echo "标签 $tag 与 package.json 里的 $version 对不上" >&2
+            exit 1
+          fi
+
+      - name: 构建安装包
+        run: npm run dist -- --publish never
+
+      - name: 生成发布说明
+        shell: bash
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          if ! node scripts/changelog-section.cjs "$version" > release-notes.md; then
+            echo "CHANGELOG.md 里没写 $version 的段落，发布说明留空" >&2
+            : > release-notes.md
+          fi
+          head -20 release-notes.md
+
+      - name: 发布
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.event.inputs.tag || github.ref_name }}
+          name: Aurora ${{ github.event.inputs.tag || github.ref_name }}
+          body_path: release-notes.md
+          draft: false
+          prerelease: ${{ contains(github.event.inputs.tag || github.ref_name, '-') }}
+          fail_on_unmatched_files: true
+          files: |
+            release/Aurora-*-Setup.exe
+            release/Aurora-*-Setup.exe.blockmap
+            release/latest.yml

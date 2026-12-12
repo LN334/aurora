@@ -17,8 +17,10 @@ jobs:
   check:
     runs-on: windows-latest
     env:
-      # 只做类型检查与单测，不需要 Electron 二进制
+      # 只做类型检查、单测与前端构建，不需要 Electron 二进制
       ELECTRON_SKIP_BINARY_DOWNLOAD: 1
+      # 也用不到酷狗接口服务的依赖
+      AURORA_SKIP_VENDOR: 1
     steps:
       - uses: actions/checkout@v7
 
@@ -37,3 +39,6 @@ jobs:
 
       - name: 单元测试
         run: npm test
+
+      - name: 前端构建
+        run: npm run build
