@@ -36,7 +36,7 @@
   "dependencies": {
     "@neteasecloudmusicapienhanced/api": "^4.42.0",
     "@yakult-green-tea/qq-music-api": "^3.3.9",
-    "music-metadata": "^11.16.1",
+    "music-metadata": "^13.2.0",
     "qishui-music-api": "^0.2.2",
     "webwallgl": "^3.2.0"
   },

@@ -40,7 +40,7 @@ async function parseOne(file: string, dir: string): Promise<LocalTrack> {
     const meta = await parseFile(file, { duration: true });
     const common = meta.common;
     const title = (common.title ?? "").trim() || base;
-    const artist = (common.artist ?? common.albumartist ?? "").trim() || "未知歌手";
+    const artist = (common.artist ?? common.albumArtist ?? "").trim() || "未知歌手";
     /* 大部分文件带一张嵌入封面；抽出来落到缓存目录，列表与播放条就能用真图。 */
     const picture = common.picture?.[0];
     const cover = picture ? writeCover(file, picture) : null;
