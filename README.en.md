@@ -1,5 +1,7 @@
 # Aurora
 
+> **This repository is archived. Development continues in [aurora-next](https://github.com/LN334/aurora-next).** 0.16.1 is the last release here; older builds do not auto-update, so download 0.1.0 or later from the new repository.
+
 <p align="center"><img src="build/icon.png" width="104" height="104" alt="Aurora"></p>
 
 <p align="center">A Windows desktop music player. Four online platforms and local folders, merged into one library.</p>

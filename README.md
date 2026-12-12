@@ -1,5 +1,7 @@
 # Aurora · 极光
 
+> **本仓库只作归档，新版在 [aurora-next](https://github.com/LN334/aurora-next) 继续。** 0.16.1 是这里的最后一版，旧版不会自动升级，请到新仓库下载 0.1.0 起的安装包。
+
 <p align="center"><img src="build/icon.png" width="104" height="104" alt="Aurora"></p>
 
 <p align="center">音乐播放器，将多个平台的曲库合成一份</p>
