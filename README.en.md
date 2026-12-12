@@ -102,6 +102,10 @@ Search and streaming themselves still contact platform servers; the list above d
 - Downloads keep the original file as delivered: no transcoding, and a failed download restarts from the beginning.
 - Tracks can only be added to your own playlists on the same platform; cross-platform adds are not supported upstream.
 
+## Security
+
+Report vulnerabilities privately as described in [SECURITY.md](SECURITY.md). Do not disclose exploitable details in a public issue. Known risks — an unsigned installer and third-party reverse-engineered APIs — are listed there as well.
+
 ## Development
 
 Node.js 22 or newer is required.
