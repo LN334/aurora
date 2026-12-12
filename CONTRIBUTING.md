@@ -12,7 +12,8 @@ electron_mirror=https://npmmirror.com/mirrors/electron/
 ## 常用命令
 
 ```bash
-npm install        # 装依赖，postinstall 会跑 patch-package
+npm ci             # 按 lock 装依赖，postinstall 会跑 patch-package
+npm install        # 增删依赖后重装；Node 24 自带的 npm 11 会改写 package-lock，改用 npx npm@10 install
 npm run dev        # Vite 热更新 + Electron 窗口
 npm run typecheck  # 主进程与渲染层两份 tsconfig 的类型检查
 npm test           # node --test
