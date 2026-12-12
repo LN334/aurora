@@ -22,7 +22,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           # 跟着开发机走：Node 24 自带 npm 11。Dependabot 也用新版 npm 写 lock，
           # 用 Node 22（npm 10）读时会报缺 minimatch@3.1.5 这类条目，npm ci 直接 EUSAGE。
