@@ -574,6 +574,8 @@ function About() {
         return "正在下载 " + Math.round(upd.percent) + "%" + (upd.bps > 0 ? " · " + formatMb(upd.bps) + "/s" : "");
       case "ready":
         return upd.version + " 已就绪，重启后安装";
+      case "manual":
+        return upd.version + " 是新仓库的起点，旧版本不会再自动升级";
       case "error":
         return upd.message;
       default:
@@ -584,6 +586,7 @@ function About() {
   const act = () => {
     if (upd.status === "available") return void window.aurora?.updater.download();
     if (upd.status === "ready") return void window.aurora?.updater.install();
+    if (upd.status === "manual") return void window.aurora?.updater.openDownload(upd.url);
     if (!busy) void window.aurora?.updater.check();
   };
   const actLabel =
@@ -591,9 +594,11 @@ function About() {
       ? "下载更新"
       : upd.status === "ready"
         ? "重启并安装"
-        : upd.status === "error"
-          ? "重试"
-          : "检查更新";
+        : upd.status === "manual"
+          ? "去下载"
+          : upd.status === "error"
+            ? "重试"
+            : "检查更新";
 
   return (
     <>
@@ -616,6 +621,16 @@ function About() {
 
       <section className="panel">
         <div className="panel-title">更新</div>
+        <div className="upd-row">
+          <span className="upd-status">项目重构：新版迁到 aurora-next，旧版本不再自动升级</span>
+          <button
+            className="ghost-btn"
+            data-act="new-release"
+            onClick={() => void window.aurora?.updater.openDownload()}
+          >
+            下载新版
+          </button>
+        </div>
         <div className="upd-row">
           <span className="upd-status">{label}</span>
           <button

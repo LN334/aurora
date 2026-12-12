@@ -266,6 +266,8 @@ export type UpdateState =
   | { status: "latest"; version: string }
   | { status: "downloading"; percent: number; transferred: number; total: number; bps: number; source: string }
   | { status: "ready"; version: string }
+  /* 远端版本号比本机还低（项目重构后版本重置）：只提供手动下载入口。 */
+  | { status: "manual"; version: string; url: string }
   | { status: "error"; message: string };
 
 declare global {
@@ -333,6 +335,8 @@ declare global {
         check: () => Promise<UpdateState>;
         download: () => Promise<UpdateState>;
         install: () => Promise<boolean>;
+        /** 打开下载页；不传地址就开本仓库的 releases 列表。 */
+        openDownload: (url?: string) => Promise<void>;
         onState: (cb: (state: UpdateState) => void) => () => void;
       };
       /** 在线音频缓存。 */

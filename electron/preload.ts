@@ -81,6 +81,7 @@ const updater = {
   check: () => ipcRenderer.invoke("update:check"),
   download: () => ipcRenderer.invoke("update:download"),
   install: () => ipcRenderer.invoke("update:install"),
+  openDownload: (url?: string) => ipcRenderer.invoke("update:open-download", url ?? ""),
   onState: (cb: (state: unknown) => void) => {
     const handler = (_e: unknown, state: unknown) => cb(state);
     ipcRenderer.on("update:state", handler);

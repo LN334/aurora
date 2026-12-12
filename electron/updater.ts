@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, net, session } from "electron";
+import { app, BrowserWindow, ipcMain, net, session, shell } from "electron";
 import { createHash, type Hash } from "node:crypto";
 import { createReadStream, createWriteStream, existsSync, mkdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -13,6 +13,8 @@ export type UpdateState =
   | { status: "latest"; version: string }
   | { status: "downloading"; percent: number; transferred: number; total: number; bps: number; source: string }
   | { status: "ready"; version: string }
+  /* 远端版本号比本机还低：项目重构后版本号回落到 0.1.0，只给下载入口，不自动装。 */
+  | { status: "manual"; version: string; url: string }
   | { status: "error"; message: string };
 
 /*
@@ -28,6 +30,11 @@ export type UpdateState =
  * 校验没有放松：latest.yml 里的 sha512 拿来比，对不上就删包报错。
  */
 const REPO = process.env.AURORA_UPDATE_REPO ?? "LN334/aurora";
+/**
+ * 项目重构后新仓库：0.16.1 之后的新版都发在那里。
+ * 下载入口固定指过去，不跟更新检查的 REPO 走（0.16.1 自己还在旧仓库）。
+ */
+const NEXT_REPO = "LN334/aurora-next";
 const API_LATEST = "https://api.github.com/repos/" + REPO + "/releases/latest";
 /** 指向一个放 latest.yml + 安装包的静态目录（自建镜像/内网测试用）。 */
 const MIRROR = (process.env.AURORA_UPDATE_URL ?? "").replace(/\/+$/, "");
@@ -141,7 +148,7 @@ async function fetchText(url: string, headers: Record<string, string> = UA): Pro
 }
 
 type Asset = { id: number; name: string; size: number };
-type Release = { tag_name: string; name: string | null; body: string | null; assets: Asset[] };
+type Release = { tag_name: string; name: string | null; body: string | null; assets: Asset[]; html_url: string };
 
 /** latest.yml 里够用的那几行；不引 yaml 依赖，格式由 electron-builder 写死。 */
 type Manifest = { version: string; url: string; sha512: string; size: number };
@@ -179,10 +186,18 @@ async function lookupMirror(): Promise<Found | null> {
   };
 }
 
-async function lookupGithub(): Promise<Found | null> {
+async function lookupGithub(): Promise<Found | Manual | null> {
   const rel = await fetchJson<Release>(API_LATEST);
   if (!rel || !rel.tag_name) throw new Error("release 数据为空");
-  if (cmp(rel.tag_name, app.getVersion()) <= 0) return null;
+  const order = cmp(rel.tag_name, app.getVersion());
+  /*
+   * 远端比本机还低：项目重构后版本号重置成 0.1.0。这时候不能报「已是最新」——
+   * 要让用户知道该去下新包，而不是干等自动更新（semver 不会往回走）。
+   */
+  if (order < 0) {
+    return { kind: "manual", version: rel.tag_name.replace(/^v/i, ""), url: rel.html_url };
+  }
+  if (order === 0) return null;
 
   const ymlAsset = rel.assets.find((a) => a.name === "latest.yml");
   if (!ymlAsset) throw new Error("该 release 缺 latest.yml");
@@ -225,7 +240,10 @@ type Found = {
   mirror: string | null;
 };
 
-async function lookup(): Promise<Found | null> {
+/** 版本号倒挂时的结果：只带下载页地址。 */
+type Manual = { kind: "manual"; version: string; url: string };
+
+async function lookup(): Promise<Found | Manual | null> {
   if (MIRROR) {
     try {
       return await lookupMirror();
@@ -394,6 +412,9 @@ async function check(): Promise<UpdateState> {
     if (!found) {
       set({ status: "latest", version: app.getVersion() });
       boot("update: latest " + app.getVersion());
+    } else if ("kind" in found) {
+      boot("update: manual " + found.version + " " + found.url);
+      set({ status: "manual", version: found.version, url: found.url });
     } else {
       boot("update: available " + found.version);
       pending = null;
@@ -505,6 +526,28 @@ async function install(): Promise<boolean> {
   return true;
 }
 
+/** 新版都发在新仓库，界面上「下载新版」固定开这里。 */
+const NEXT_RELEASES = "https://github.com/" + NEXT_REPO + "/releases";
+const RELEASES_URL = "https://github.com/" + REPO + "/releases";
+
+/**
+ * 打开下载页。只放行这两处 releases 地址——入口是从渲染进程叫过来的，
+ * 参数必须当成不可信输入。
+ */
+function openDownload(url: unknown): void {
+  const target = typeof url === "string" && url ? url : NEXT_RELEASES;
+  const ok =
+    target === NEXT_RELEASES ||
+    target.startsWith(NEXT_RELEASES + "/") ||
+    target === RELEASES_URL ||
+    target.startsWith(RELEASES_URL + "/");
+  if (!ok) {
+    boot("update open rejected: " + String(target).slice(0, 80));
+    return;
+  }
+  void shell.openExternal(target);
+}
+
 /** 启动后延迟检查一次：不跟开屏与首屏目录抢带宽。 */
 export function initUpdater(): void {
   if (wired) return;
@@ -514,6 +557,7 @@ export function initUpdater(): void {
   ipcMain.handle("update:check", () => check());
   ipcMain.handle("update:download", () => download());
   ipcMain.handle("update:install", () => install());
+  ipcMain.handle("update:open-download", (_event, url: unknown) => openDownload(url));
   ipcMain.handle("app:version", () => app.getVersion());
 
   /*
