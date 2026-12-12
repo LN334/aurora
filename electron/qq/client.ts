@@ -162,7 +162,7 @@ let loaded = false
 async function ensureLoaded(): Promise<boolean> {
   if (loaded) return true
   try {
-    const { ensureServer } = await import('./local-server')
+    const { ensureServer } = await import('./local-server.js')
     const base = await ensureServer()
     if (!base) {
       loadDetail = '本地 QQ 服务没有起来'

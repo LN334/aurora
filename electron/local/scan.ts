@@ -1,6 +1,5 @@
 import fs from "node:fs";
 import path from "node:path";
-import { parseFile } from "music-metadata";
 import type { LocalTrack } from "./types";
 import { writeCover } from "./covers";
 import { isSystemPath } from "./guard";
@@ -37,6 +36,7 @@ function walk(root: string, dir: string, depth: number, out: string[]): void {
 async function parseOne(file: string, dir: string): Promise<LocalTrack> {
   const base = path.basename(file, path.extname(file));
   try {
+    const { parseFile } = await import("music-metadata");
     const meta = await parseFile(file, { duration: true });
     const common = meta.common;
     const title = (common.title ?? "").trim() || base;
